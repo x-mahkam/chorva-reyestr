@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Chorva raqamli reyestri</title>
 <meta name="claude:search" content="Uy hayvonlari (qoramol, qoʻy, echki, ot) uchun raqamli davlat reyestri prototipi: har bir hayvon quloq sirgʻasidagi shtrix-kodli tartib raqami bilan xonadon hisob raqamiga biriktiriladi. Har bir foydalanuvchi oʻz login'i bilan kiradi: uy egasi telefon, SMS-kod va PIN bilan, xodimlar login va parol bilan; hisobi yoʻq fuqaro ariza beradi. Uy egasi bank ilovasidagi pul oʻtkazmasi kabi hayvonni boshqa xonadonga joʻnatadi, qabul qiluvchi tasdiqlaydi; veterinar roʻyxatga oladi, oʻlimni hisobdan chiqaradi, sirgʻani almashtiradi; qushxona soʻyishni qayd etadi; viloyat nazorati tarix, ogohlantirishlar va soliq hisobotini koʻradi.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f1b16">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chorva">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -36,6 +44,9 @@ header{padding-bottom:20px}
 .lnk{background:none;border:0;color:var(--ink);text-decoration:underline;padding:6px 0;min-height:0;font-weight:500;text-align:start}
 .sms{border:2px dashed var(--tagdk);border-radius:12px;padding:12px;background:var(--ambbg);color:var(--amb);font-size:14px}
 .sms b{font:800 22px Archivo,sans-serif;letter-spacing:.2em;color:var(--ink)}
+.inst{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;background:var(--card);border:2px solid var(--tag);border-radius:16px;padding:14px 16px;margin-bottom:16px}
+.inst button{flex:none}
+@media(display-mode:standalone){header{padding-top:max(20px,env(safe-area-inset-top))}}
 .demo{margin-top:16px;font-size:14px}.demo summary{cursor:pointer;font-weight:600;min-height:32px}
 .demo table td{padding:5px 4px}
 main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 64px}
@@ -437,10 +448,26 @@ function render(){
   ub.innerHTML=!sess?'':`<div class="who"><b>${esc(sess.type==='owner'?hh(me).name:stf().name)}</b>${esc(sess.type==='owner'?me:RN[role]+(stf().place?' · '+stf().place:''))}</div><button class="sm" id="out">Chiqish</button>`;
   if(sess)$('#out').onclick=logout;
   const v=!sess?vAuth():{egasi:vOwner,vet:vVet,qushxona:vQ,viloyat:vReg}[role]();
-  $('#view').innerHTML=v+`<div class="foot"><span class="mut">Namuna maʼlumotlar bilan prototip. Maʼlumotlar faqat shu brauzerda saqlanadi.</span><button class="sm" id="reset">Namunani qayta tiklash</button></div>`;
+  $('#view').innerHTML=(sess?'':instHtml())+v+`<div class="foot"><span class="mut">Namuna maʼlumotlar bilan prototip. Maʼlumotlar faqat shu brauzerda saqlanadi.</span><button class="sm" id="reset">Namunani qayta tiklash</button></div>`;
   if(!sess)bindAuth();else ({egasi:bindOwner,vet:bindVet,qushxona:bindQ,viloyat:bindReg})[role]();
   $('#reset').onclick=()=>modal(`<h2>Qayta tiklash</h2><p>Barcha kiritilgan maʼlumotlar oʻchib, namuna holatiga qaytadi.</p><div style="display:flex;gap:8px;justify-content:end"><button data-close>Bekor</button><button class="pri" id="rsY">Tiklash</button></div>`,d=>d.querySelector('#rsY').onclick=()=>{seed();sess=null;qTag='';d.close();render();toast('Namuna tiklandi')});
 }
+/* ---------- telefonga o'rnatish (PWA) ---------- */
+let instEv=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function instHtml(){
+  if(standalone()||!/^https?:$/.test(location.protocol))return '';
+  if(instEv)return `<div class="auth inst"><div><b>Ilovani telefonga oʻrnating</b><div class="mut">Ekranda ikonka paydo boʻladi, internetsiz ham ochiladi.</div></div><button class="pri" id="inst">Oʻrnatish</button></div>`;
+  if(isIOS())return `<div class="auth inst"><div><b>iPhone'ga oʻrnatish</b><div class="mut">Safari'da pastdagi “Ulashish” tugmasini bosing va “Bosh ekranga qoʻshish” (Add to Home Screen) ni tanlang.</div></div></div>`;
+  if(/android/i.test(navigator.userAgent))return `<div class="auth inst"><div><b>Telefonga oʻrnatish</b><div class="mut">Chrome'da yuqoridagi ⋮ menyusini oching va “Ilovani oʻrnatish” yoki “Bosh ekranga qoʻshish” ni tanlang.</div></div></div>`;
+  return '';
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(!sess)render()});
+addEventListener('appinstalled',()=>{instEv=null;toast('Ilova oʻrnatildi');render()});
+document.addEventListener('click',async e=>{if(e.target.id!=='inst'||!instEv)return;const ev=instEv;instEv=null;try{await ev.prompt();await ev.userChoice}catch(err){}render()});
+if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+
 load();try{sess=JSON.parse(sessionStorage.getItem(SKEY))}catch(e){sess=null}render();
 }
 </script>
