@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chorva raqamli reyestri</title>
+<meta name="claude:search" content="Uy hayvonlari (qoramol, qoʻy, echki, ot) uchun raqamli davlat reyestri prototipi: har bir hayvon quloq sirgʻasidagi shtrix-kodli tartib raqami bilan xonadon hisob raqamiga biriktiriladi. Uy egasi bank ilovasidagi pul oʻtkazmasi kabi hayvonni boshqa xonadonga joʻnatadi, qabul qiluvchi tasdiqlaydi; veterinar roʻyxatga oladi, oʻlimni hisobdan chiqaradi, sirgʻani almashtiradi; qushxona soʻyishni qayd etadi; viloyat nazorati tarix, ogohlantirishlar va soliq hisobotini koʻradi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: davlat xizmati + bank ilovasi — aniq, ishonchli, sodda.
+   IDEA: sariq plastik quloq sirgʻasi — har bir hayvonning "plastik kartasi".
+   PICTURE: har bir hayvon kartasida chizilgan sirgʻa: raqam va shtrix-kod.
+   COLOUR and TYPE: sirgʻa sarigʻi #f4c20d, chuqur tuproq-qora #1f1b16, oq; ogohlantirish qizil. Archivo 800 + Inter.
+   LAYOUT: yuqorida rol tanlash, ostida tanlangan rol ishchi oynasi; telefonda bir ustun. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f3ec,#15130f);--card:light-dark(#fff,#211e19);--ink:light-dark(#1f1b16,#f1ece2);
+--mut:light-dark(#6b645a,#a69e90);--line:light-dark(#e3ddd0,#36312a);--tag:#f4c20d;--tagdk:#c99a00;
+--head:light-dark(#1f1b16,#0d0b09);--red:light-dark(#c62828,#ff6b6b);--redbg:light-dark(#fdecea,#3a1717);
+--ok:light-dark(#1e7a46,#5fd08e);--okbg:light-dark(#e6f4ec,#14301f);--amb:light-dark(#8a5a00,#ffc85a);--ambbg:light-dark(#fff4d6,#33280f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(24px,3.4vw,34px);font-weight:800}h2{font-size:22px;font-weight:800}h3{font-size:17px;font-weight:700}
+header{background:var(--head);color:#f6f1e6;padding:20px max(4vw,16px) 0}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;max-width:1240px;margin:auto}
+.top p{margin:6px 0 0;color:#c9c1b1;max-width:62ch;font-size:15px}
+.roles{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:18px auto 0}
+.roles button{flex:none;background:none;border:0;color:#c9c1b1;font:600 15px Inter,sans-serif;padding:12px 16px;border-radius:10px 10px 0 0;cursor:pointer;min-height:44px}
+.roles button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 64px}
+.grid{display:grid;gap:20px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.panel+.panel{margin-top:20px}
+.panel h2,.panel h3{margin-bottom:12px}
+.mut{color:var(--mut);font-size:14px}
+.acc{background:var(--head);color:#f6f1e6;border-radius:18px;padding:22px;position:relative;overflow:hidden;margin-bottom:20px}
+.acc::after{content:"";position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;background:var(--tag);opacity:.9}
+.acc .no{font:800 clamp(22px,4vw,30px) Archivo,sans-serif;letter-spacing:.04em;white-space:nowrap;position:relative;z-index:1}
+.acc .row{display:flex;flex-wrap:wrap;gap:6px 28px;margin-top:10px;color:#d8d0c0;position:relative;z-index:1}
+.acc b{color:#fff;font-size:20px}
+.animals{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.an{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--card)}
+.an .hd{display:flex;gap:12px;align-items:center}
+.an .ph{width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--bg);flex:none;display:grid;place-items:center;color:var(--mut);font-size:12px;text-align:center}
+.an .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.tagsvg{display:block;width:100%;max-width:240px;height:auto}
+.st{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.st.ok{background:var(--okbg);color:var(--ok)}.st.bad{background:var(--redbg);color:var(--red)}.st.wait{background:var(--ambbg);color:var(--amb)}.st.off{background:var(--bg);color:var(--mut)}
+button,.btn{font:600 15px Inter,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;min-height:44px;cursor:pointer}
+button.pri{background:var(--tag);border-color:var(--tagdk);color:#1f1b16}
+button.dan{color:var(--red)}
+button.sm{min-height:36px;padding:6px 10px;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
+form{display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input,select,textarea{font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+.two{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.list{display:grid;gap:10px}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.item.alert{border-color:var(--red);background:var(--redbg)}
+.hint{border-radius:10px;padding:10px 12px;font-size:14px}
+.hint.ok{background:var(--okbg);color:var(--ok)}.hint.bad{background:var(--redbg);color:var(--red)}.hint.wait{background:var(--ambbg);color:var(--amb)}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:20px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font:800 30px Archivo,sans-serif}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:end;white-space:nowrap}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px;white-space:nowrap}
+.scroll{overflow-x:auto}
+dialog{border:0;border-radius:18px;padding:0;max-width:min(520px,94vw);width:100%;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0009}
+dialog .in{padding:22px;display:grid;gap:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--head);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:9;max-width:92vw;transition:opacity .3s}
+.toast[hidden]{display:block;opacity:0;pointer-events:none}
+.empty{padding:22px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
+.foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:28px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <h1>Chorva raqamli reyestri</h1>
+      <p>Har bir hayvon — quloq sirgʻasidagi shtrix-kodli raqam bilan xonadon hisob raqamida. Faqat egasi joʻnata oladi, faqat veterinar hisobdan chiqaradi.</p>
+    </div>
+  </div>
+  <nav class="roles" role="tablist" id="roles"></nav>
+</header>
+<main id="view"></main>
+<div class="toast" id="toast" hidden></div>
+<dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>
+
+<script>
+{
+const KEY='chorva-reyestr-v1';
+const ROLES=[['egasi','Uy egasi'],['vet','Veterinar'],['qushxona','Qushxona'],['viloyat','Viloyat nazorati']];
+const SPECIES=['Qoramol','Qoʻy','Echki','Ot','Tuya'];
+const STATUS={active:['Faol','ok'],transfer:['Oʻtkazmada','wait'],death_req:['Oʻlim tasdiqlanmoqda','wait'],tag_req:['Sirgʻa yoʻqolgan','wait'],stolen:['Oʻgʻirlangan — qidiruvda','bad'],dead:['Oʻlgan, hisobdan chiqarilgan','off'],slaughtered:['Qushxonada soʻyilgan','off'],replaced:['Sirgʻa almashtirilgan','off']};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const fmtT=t=>new Date(t).toLocaleString('uz-UZ',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const som=n=>Math.round(n).toLocaleString('ru-RU').replace(/,/g,' ')+' soʻm';
+const pad=(n,l)=>String(n).padStart(l,'0');
+const norm=v=>{let d=String(v).replace(/\D/g,'');if(d.length>6)d=d.slice(-6);return d?'UZ 01 '+pad(+d,6):''};
+const fnv=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(16).padStart(8,'0')};
+
+let S, role='egasi', me=null;
+function seed(){
+  const now=Date.now(),d=864e5;
+  S={seq:{tag:0,acc:0,tr:0},households:[],animals:[],transfers:[],log:[],taxRate:12};
+  const h=[['Karimov Aziz','Bogʻbon MFY, 10-xonadon'],['Toshmatova Dilnoza','Bogʻbon MFY, 14-xonadon'],['Yoʻldoshev Bekzod','Navroʻz MFY, 3-xonadon']];
+  h.forEach(([n,a])=>openAcc(n,a,'Veterinar: Rahimov S.',now-40*d));
+  const A=S.households.map(x=>x.acc);
+  reg(A[0],{sp:'Qoramol',sex:'Urgʻochi',breed:'Golshtin',color:'Qora-ola',born:'2023-04-12',marks:'Peshonasida oq yulduz'},'Veterinar: Rahimov S.',now-39*d);
+  reg(A[0],{sp:'Qoramol',sex:'Erkak',breed:'Mahalliy',color:'Qizgʻish',born:'2025-02-03',marks:'Chap qulogʻi kesik'},'Veterinar: Rahimov S.',now-39*d);
+  reg(A[0],{sp:'Qoʻy',sex:'Urgʻochi',breed:'Hisori',color:'Jigarrang',born:'2024-03-20',marks:''},'Veterinar: Rahimov S.',now-38*d);
+  reg(A[1],{sp:'Qoramol',sex:'Urgʻochi',breed:'Shvits',color:'Kulrang',born:'2022-06-01',marks:'Shoxi qayrilgan'},'Veterinar: Rahimov S.',now-37*d);
+  reg(A[2],{sp:'Echki',sex:'Urgʻochi',breed:'Angor',color:'Oq',born:'2024-01-15',marks:''},'Veterinar: Rahimov S.',now-36*d);
+  reg(A[2],{sp:'Ot',sex:'Erkak',breed:'Qorabayir',color:'Toʻriq',born:'2019-05-05',marks:'Oyogʻida oq paypoq'},'Veterinar: Rahimov S.',now-36*d);
+  const t=send(S.animals[2].tag,A[0],A[2],'sotuv',3200000,now-20*d);accept(t,now-19*d);
+  save();
+}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}if(!S||!S.households)seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Brauzer xotirasi toʻldi — rasmlar hajmini kamaytiring')}}
+function log(actor,action,tag,detail,t){
+  const prev=S.log.length?S.log[S.log.length-1].hash:'00000000';
+  const e={t:t||Date.now(),actor,action,tag:tag||'',detail:detail||'',prev};
+  e.hash=fnv(JSON.stringify([e.t,e.actor,e.action,e.tag,e.detail,e.prev]));S.log.push(e);
+}
+const hh=acc=>S.households.find(x=>x.acc===acc);
+const an=tag=>S.animals.find(x=>x.tag===tag);
+const tagNo=n=>'UZ 01 '+pad(n,6);
+function openAcc(name,addr,actor,t){S.seq.acc++;const acc='XN-01-'+pad(S.seq.acc,6);S.households.push({acc,name,addr,t:t||Date.now()});log(actor,'Hisob raqam ochildi','',acc+' — '+name,t);return acc}
+function reg(acc,f,actor,t,origin){S.seq.tag++;const tag=tagNo(S.seq.tag);S.animals.push({tag,owner:acc,status:'active',photo:'',...f,origin:origin||'Birlamchi roʻyxat',t:t||Date.now()});log(actor,'Roʻyxatga olindi',tag,`${f.sp}, ${acc} hisobiga. Kelib chiqishi: ${origin||'birlamchi roʻyxat'}`,t);return tag}
+function send(tag,from,to,kind,price,t){S.seq.tr++;const tr={id:S.seq.tr,tag,from,to,kind,price:+price||0,status:'pending',t:t||Date.now()};S.transfers.push(tr);an(tag).status='transfer';log('Egasi: '+from,'Oʻtkazma yuborildi',tag,`${from} → ${to} (${kind==='sotuv'?'sotuv, '+som(price):'sovgʻa/berish'})`,t);return tr}
+function accept(tr,t){tr.status='accepted';tr.done=t||Date.now();const a=an(tr.tag);a.owner=tr.to;a.status='active';log('Egasi: '+tr.to,'Oʻtkazma qabul qilindi',tr.tag,`Yangi egasi ${tr.to}`,t)}
+
+/* ---------- ear tag picture ---------- */
+function tagSvg(tag,dim){
+  const code=tag.replace(/\D/g,'');let x=34,bars='';
+  for(const ch of ('*'+code+'*')){const v=ch==='*'?43:+ch*7+3;for(let b=0;b<6;b++){const w=(v>>b)&1?3:1.4;if(b%2===0)bars+=`<rect x="${x.toFixed(1)}" y="96" width="${w}" height="34"/>`;x+=w+1.1}}
+  const sc=Math.min(1,152/(x-34));
+  return `<svg class="tagsvg" viewBox="0 0 240 150" role="img" aria-label="Quloq sirgʻasi ${esc(tag)}" style="${dim?'opacity:.45':''}">
+  <path d="M120 8c14 0 22 8 22 18v8h70c12 0 20 8 20 20v74c0 8-6 14-14 14H22c-8 0-14-6-14-14V54c0-12 8-20 20-20h70v-8c0-10 8-18 22-18z" fill="#c99a00" transform="translate(0 3)"/>
+  <path d="M120 8c14 0 22 8 22 18v8h70c12 0 20 8 20 20v74c0 8-6 14-14 14H22c-8 0-14-6-14-14V54c0-12 8-20 20-20h70v-8c0-10 8-18 22-18z" fill="#f4c20d"/>
+  <path d="M28 40h184" stroke="#fff6c9" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+  <circle cx="120" cy="24" r="8" fill="#1f1b16"/>
+  <text x="120" y="82" text-anchor="middle" font-family="Archivo,Arial" font-weight="800" font-size="26" fill="#1f1b16">${esc(tag)}</text>
+  <g fill="#1f1b16" transform="translate(${34+(152-(x-34)*sc)/2-34*sc} 0) scale(${sc} 1)">${bars}</g></svg>`;
+}
+const stBadge=s=>`<span class="st ${STATUS[s][1]}">${STATUS[s][0]}</span>`;
+const photo=a=>a.photo?`<img class="ph" src="${esc(a.photo)}" alt="${esc(a.sp)} rasmi">`:`<div class="ph">Rasm yoʻq</div>`;
+const desc=a=>`${esc(a.sp)}, ${esc(a.sex)}, ${esc(a.breed)}, ${esc(a.color)}`;
+
+/* ---------- ui helpers ---------- */
+let tt;function toast(m){const e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3200)}
+function modal(html,bind){$('#dlgIn').innerHTML=html+'';const d=$('#dlg');d.showModal();bind&&bind(d);d.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.close())}
+function rerender(){save();render()}
+function photoPick(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,360/Math.max(img.width,img.height));c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.72))};img.src=r.result};r.readAsDataURL(f)};i.click()}
+const hhOpts=(sel)=>S.households.map(h=>`<option value="${esc(h.acc)}" ${h.acc===sel?'selected':''}>${esc(h.acc)} — ${esc(h.name)}</option>`).join('');
+
+/* ---------- OWNER ---------- */
+function vOwner(){
+  if(!me||!hh(me))me=S.households[0]?.acc;const h=hh(me);
+  if(!h)return `<div class="empty">Hali xonadon hisob raqami ochilmagan. Uni veterinar ochadi.</div>`;
+  const mine=S.animals.filter(a=>a.owner===me&&!['dead','slaughtered','replaced'].includes(a.status));
+  const inc=S.transfers.filter(t=>t.to===me&&t.status==='pending');
+  const out=S.transfers.filter(t=>t.from===me&&t.status==='pending');
+  const hist=S.log.filter(e=>e.detail.includes(me)||mine.some(a=>a.tag===e.tag)).slice(-12).reverse();
+  return `<div class="panel" style="margin-bottom:20px"><label>Kim sifatida kirasiz (namuna uchun)<select id="meSel">${hhOpts(me)}</select></label></div>
+  <div class="grid"><div>
+   <div class="acc"><div class="mut" style="color:#c9c1b1">Xonadon hisob raqami</div><div class="no">${esc(h.acc)}</div>
+    <div class="row"><span>${esc(h.name)}</span><span>${esc(h.addr)}</span></div>
+    <div class="row"><span>Hisobdagi hayvonlar: <b>${mine.length}</b></span></div></div>
+   <div class="panel"><h2>Mening hayvonlarim</h2>
+   ${mine.length?`<div class="animals">${mine.map(a=>`<div class="an">${tagSvg(a.tag)}
+     <div class="hd">${photo(a)}<div><div>${desc(a)}</div><div class="mut">Tugʻilgan: ${esc(a.born||'—')}</div>${stBadge(a.status)}</div></div>
+     ${a.marks?`<div class="mut">Belgilari: ${esc(a.marks)}</div>`:''}
+     <div class="acts">${a.status==='active'?`<button class="sm pri" data-send="${esc(a.tag)}">Joʻnatish</button>`:''}
+      <button class="sm" data-photo="${esc(a.tag)}">${a.photo?'Rasmni yangilash':'Rasm qoʻshish'}</button>
+      ${a.status==='active'?`<button class="sm" data-rep="${esc(a.tag)}">Xabar berish</button>`:''}
+      ${a.status==='stolen'?`<button class="sm" data-found="${esc(a.tag)}">Topildi</button>`:''}</div></div>`).join('')}</div>`:`<div class="empty">Hisobingizda hayvon yoʻq.</div>`}
+   </div></div>
+   <div>
+    <div class="panel"><h3>Kiruvchi oʻtkazmalar</h3>${inc.length?`<div class="list">${inc.map(t=>{const a=an(t.tag),f=hh(t.from);return `<div class="item"><div><b class="mono">${esc(t.tag)}</b> · ${esc(a.sp)}<div class="mut">${esc(f.name)} (${esc(t.from)}) dan · ${t.kind==='sotuv'?som(t.price):'sovgʻa'}</div></div><div style="display:flex;gap:6px"><button class="sm pri" data-acc="${t.id}">Qabul qilish</button><button class="sm" data-rej="${t.id}">Rad etish</button></div></div>`}).join('')}</div>`:`<p class="mut">Kutilayotgan oʻtkazma yoʻq.</p>`}</div>
+    <div class="panel"><h3>Chiquvchi oʻtkazmalar</h3>${out.length?`<div class="list">${out.map(t=>`<div class="item"><div><b class="mono">${esc(t.tag)}</b><div class="mut">→ ${esc(hh(t.to).name)} (${esc(t.to)}) tasdigʻini kutmoqda</div></div><button class="sm" data-can="${t.id}">Bekor qilish</button></div>`).join('')}</div>`:`<p class="mut">Yoʻq.</p>`}</div>
+    <div class="panel"><h3>Tarix</h3>${hist.length?`<div class="list">${hist.map(e=>`<div><b>${esc(e.action)}</b> <span class="mono">${esc(e.tag)}</span><div class="mut">${fmtT(e.t)} · ${esc(e.detail)}</div></div>`).join('')}</div>`:'<p class="mut">Hozircha boʻsh.</p>'}</div>
+   </div></div>`;
+}
+function bindOwner(){
+  $('#meSel')?.addEventListener('change',e=>{me=e.target.value;render()});
+  document.querySelectorAll('[data-photo]').forEach(b=>b.onclick=()=>photoPick(u=>{const a=an(b.dataset.photo);a.photo=u;log('Egasi: '+me,'Rasm qoʻshildi',a.tag,'Egasi hayvon rasmini yukladi');rerender();toast('Rasm saqlandi')}));
+  document.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>sendDlg(b.dataset.send));
+  document.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>repDlg(b.dataset.rep));
+  document.querySelectorAll('[data-found]').forEach(b=>b.onclick=()=>{const a=an(b.dataset.found);a.status='active';log('Egasi: '+me,'Topildi deb belgilandi',a.tag,'Qidiruv bekor qilindi');rerender();toast('Hayvon yana faol')});
+  document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{accept(S.transfers.find(t=>t.id==b.dataset.acc));rerender();toast('Hayvon hisobingizga qoʻshildi')});
+  document.querySelectorAll('[data-rej],[data-can]').forEach(b=>b.onclick=()=>{const id=b.dataset.rej||b.dataset.can,t=S.transfers.find(x=>x.id==id);t.status=b.dataset.rej?'rejected':'cancelled';an(t.tag).status='active';log('Egasi: '+me,b.dataset.rej?'Oʻtkazma rad etildi':'Oʻtkazma bekor qilindi',t.tag,`${t.from} → ${t.to}`);rerender()});
+}
+function sendDlg(tag){
+  const a=an(tag);
+  modal(`<h2>Hayvonni joʻnatish</h2>${tagSvg(tag)}<p class="mut" style="margin:0">${desc(a)}. Xuddi karta raqamiga pul oʻtkazgandek: qabul qiluvchi xonadonning hisob raqamini kiriting. U tasdiqlagandan keyin hayvon uning hisobiga oʻtadi.</p>
+  <form id="sf"><label>Qabul qiluvchi hisob raqami<input id="to" required placeholder="XN-01-000002" autocomplete="off"></label><div id="whom" class="hint wait">Raqamni kiriting</div>
+  <div class="two"><label>Turi<select id="kind"><option value="sotuv">Sotuv</option><option value="sovga">Sovgʻa / bepul berish</option></select></label><label id="prL">Narxi (soʻm)<input id="pr" type="number" min="0" step="10000" inputmode="numeric"></label></div>
+  <div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>Bekor</button><button class="pri" id="go" disabled>Joʻnatish</button></div></form>`,d=>{
+    const to=d.querySelector('#to'),w=d.querySelector('#whom'),go=d.querySelector('#go'),k=d.querySelector('#kind');
+    to.oninput=()=>{const v=to.value.trim().toUpperCase(),h=hh(v);if(v===me){w.className='hint bad';w.textContent='Oʻz hisobingizga joʻnatib boʻlmaydi';go.disabled=true}else if(h){w.className='hint ok';w.textContent='Qabul qiluvchi: '+h.name+' — '+h.addr;go.disabled=false}else{w.className='hint wait';w.textContent=v?'Bunday hisob raqam topilmadi':'Raqamni kiriting';go.disabled=true}};
+    k.onchange=()=>d.querySelector('#prL').hidden=k.value!=='sotuv';
+    d.querySelector('#sf').onsubmit=e=>{e.preventDefault();send(tag,me,to.value.trim().toUpperCase(),k.value,k.value==='sotuv'?d.querySelector('#pr').value:0);d.close();rerender();toast('Oʻtkazma yuborildi — qabul qiluvchi tasdigʻi kutilmoqda')};
+  });
+}
+function repDlg(tag){
+  modal(`<h2>Veterinarga xabar berish</h2><p class="mut" style="margin:0">Hayvon oʻz-oʻzidan hisobdan yoʻqolmaydi: har bir holat qayd etiladi.</p>
+  <form id="rf"><label>Nima boʻldi?<select id="why"><option value="death_req">Hayvon oʻldi — hisobdan chiqarishni soʻrayman</option><option value="tag_req">Qulogʻidagi sirgʻa tushib qoldi / yoʻqoldi</option><option value="stolen">Hayvon oʻgʻirlandi — qidiruvga berish</option></select></label>
+  <label>Izoh<textarea id="nt" rows="3" placeholder="Qachon, qayerda, qanday holatda"></textarea></label>
+  <div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>Bekor</button><button class="pri">Yuborish</button></div></form>`,d=>{
+    d.querySelector('#rf').onsubmit=e=>{e.preventDefault();const v=d.querySelector('#why').value,a=an(tag);a.status=v;a.note=d.querySelector('#nt').value;
+      log('Egasi: '+me,{death_req:'Oʻlim haqida xabar',tag_req:'Sirgʻa yoʻqolgani haqida xabar',stolen:'Oʻgʻirlik haqida xabar'}[v],tag,a.note||'—');d.close();rerender();toast(v==='stolen'?'Hayvon qidiruvga berildi: uni hech kim oʻtkaza yoki soʻya olmaydi':'Veterinarga yuborildi')};
+  });
+}
+
+/* ---------- VET ---------- */
+function vVet(){
+  const reqs=S.animals.filter(a=>['death_req','tag_req'].includes(a.status));
+  return `<div class="grid"><div>
+   <div class="panel"><h2>Kutilayotgan soʻrovlar</h2>${reqs.length?`<div class="list">${reqs.map(a=>`<div class="item"><div style="display:flex;gap:12px;align-items:center">${photo(a)}<div><b class="mono">${esc(a.tag)}</b> ${stBadge(a.status)}<div>${desc(a)}</div><div class="mut">${esc(hh(a.owner).name)} · ${esc(a.owner)}${a.note?' · '+esc(a.note):''}</div></div></div>
+     ${a.status==='death_req'?`<button class="sm pri" data-dead="${esc(a.tag)}">Hisobdan chiqarish</button>`:`<button class="sm pri" data-retag="${esc(a.tag)}">Sirgʻani almashtirish</button>`}</div>`).join('')}</div>`:`<div class="empty">Soʻrov yoʻq.</div>`}</div>
+   <div class="panel"><h2>Hayvonni roʻyxatga olish</h2>
+    <form id="rgf"><label>Xonadon<select id="rAcc">${hhOpts()}</select></label>
+     <div class="two"><label>Turi<select id="rSp">${SPECIES.map(s=>`<option>${s}</option>`).join('')}</select></label><label>Jinsi<select id="rSex"><option>Urgʻochi</option><option>Erkak</option></select></label>
+     <label>Zoti<input id="rBr" required></label><label>Rangi<input id="rCol" required></label><label>Tugʻilgan sana<input id="rBorn" type="date"></label>
+     <label>Kelib chiqishi<select id="rOr"><option value="born">Shu xonadonda tugʻilgan</option><option value="first">Birlamchi roʻyxat (ilgari hisobsiz)</option></select></label></div>
+     <label id="mL">Onasining sirgʻa raqami<input id="rMom" placeholder="UZ 01 000001"></label>
+     <label>Oʻziga xos belgilari<input id="rMk" placeholder="Masalan: peshonasida oq dogʻ"></label>
+     <div id="rHint" class="hint wait" hidden></div>
+     <button class="pri">Keyingi tartib raqamli sirgʻani berish</button></form>
+    <p class="mut">Keyingi sirgʻa: <b class="mono">${tagNo(S.seq.tag+1)}</b>. Raqamlar ketma-ket beriladi, qayta ishlatilmaydi.</p></div>
+  </div><div>
+   <div class="panel"><h2>Xonadon hisob raqamini ochish</h2><form id="hf"><label>Uy egasi (F.I.Sh.)<input id="hN" required></label><label>Manzil (MFY, xonadon raqami)<input id="hA" required></label><button class="pri">Hisob raqam ochish</button></form></div>
+   <div class="panel"><h3>Xonadonlar</h3><div class="list">${S.households.map(h=>`<div><b class="mono">${esc(h.acc)}</b> · ${esc(h.name)}<div class="mut">${esc(h.addr)} · ${S.animals.filter(a=>a.owner===h.acc&&!['dead','slaughtered','replaced'].includes(a.status)).length} bosh</div></div>`).join('')}</div></div>
+  </div></div>`;
+}
+function bindVet(){
+  const or=$('#rOr'),ml=$('#mL');or.onchange=()=>ml.hidden=or.value!=='born';
+  $('#hf').onsubmit=e=>{e.preventDefault();const acc=openAcc($('#hN').value.trim(),$('#hA').value.trim(),'Veterinar');rerender();toast('Ochildi: '+acc)};
+  $('#rgf').onsubmit=e=>{e.preventDefault();const acc=$('#rAcc').value,h=$('#rHint');let origin='Birlamchi roʻyxat';
+    if(or.value==='born'){const m=an(norm($('#rMom').value));
+      if(!m||m.owner!==acc||m.status!=='active'||m.sex!=='Urgʻochi'){h.hidden=false;h.className='hint bad';h.textContent='Ona shu xonadon hisobidagi faol urgʻochi hayvon boʻlishi kerak. Begona yoki oʻgʻirlangan hayvonni bola deb qoʻshib boʻlmaydi.';return}
+      origin='Tugʻilgan, onasi '+m.tag}
+    else origin='Birlamchi roʻyxat — viloyat tekshiruvida';
+    const tag=reg(acc,{sp:$('#rSp').value,sex:$('#rSex').value,breed:$('#rBr').value.trim(),color:$('#rCol').value.trim(),born:$('#rBorn').value,marks:$('#rMk').value.trim()},'Veterinar',null,origin);
+    if(or.value!=='born')an(tag).review=true;rerender();toast(tag+' sirgʻasi berildi')};
+  document.querySelectorAll('[data-dead]').forEach(b=>b.onclick=()=>{const a=an(b.dataset.dead);a.status='dead';log('Veterinar','Oʻlim tasdiqlandi, hisobdan chiqarildi',a.tag,'Egasi: '+a.owner);rerender();toast('Hisobdan chiqarildi')});
+  document.querySelectorAll('[data-retag]').forEach(b=>b.onclick=()=>retagDlg(b.dataset.retag));
+}
+function retagDlg(tag){
+  const a=an(tag);
+  modal(`<h2>Sirgʻani almashtirish</h2><div style="display:flex;gap:12px;align-items:center">${photo(a)}<div>${desc(a)}<div class="mut">Belgilari: ${esc(a.marks||'—')} · Egasi: ${esc(hh(a.owner).name)}</div></div></div>
+  <p class="mut" style="margin:0">Hayvonni joyida koʻring va bazadagi rasm hamda belgilar bilan solishtiring. Mos kelsa, eski raqam yopiladi va yangi raqam shu hisobga beriladi; ikkalasi bir-biriga bogʻlanib qoladi.</p>
+  <form id="tf"><label><span><input type="checkbox" id="ok" style="width:auto;min-height:0"> Hayvon rasm va belgilar boʻyicha shu hayvon ekani tasdiqlandi</span></label>
+  <label>Sirgʻa qanday yoʻqolgan?<select id="how"><option value="tasodif">Tasodifan tushib qolgan</option><option value="shikast">Sirgʻa shikastlangan</option><option value="atayin">Atayin yechib olingan (shubhali)</option></select></label>
+  <div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>Bekor</button><button class="pri">Yangi sirgʻa berish</button></div></form>`,d=>{
+    d.querySelector('#tf').onsubmit=e=>{e.preventDefault();if(!d.querySelector('#ok').checked){toast('Avval hayvonni solishtirib tasdiqlang');return}
+      const how=d.querySelector('#how').value;S.seq.tag++;const nt=tagNo(S.seq.tag);
+      S.animals.push({...a,tag:nt,status:'active',prevTag:a.tag,origin:'Sirgʻa almashtirildi, eski '+a.tag,t:Date.now(),flag:how==='atayin'});
+      a.status='replaced';a.newTag=nt;a.how=how;
+      log('Veterinar','Sirgʻa almashtirildi',a.tag,`Yangi: ${nt}. Sabab: ${how==='atayin'?'atayin yechilgan — viloyatga ogohlantirish':how==='shikast'?'shikastlangan':'tushib qolgan'}`);
+      d.close();rerender();toast('Yangi sirgʻa: '+nt)};
+  });
+}
+
+/* ---------- SLAUGHTERHOUSE ---------- */
+let qTag='';
+function vQ(){
+  const a=qTag&&an(qTag);let card='';
+  if(qTag&&!a)card=`<div class="hint bad">Bu raqam reyestrda yoʻq. Sirgʻasiz yoki soxta sirgʻali hayvonni qabul qilmang.</div>`;
+  else if(a){const h=hh(a.owner);
+    const warn={stolen:'DIQQAT: hayvon oʻgʻirlangan deb qidiruvda! Qabul qilmang, huquq-tartibot organlariga xabar bering.',replaced:'Bu sirgʻa yopilgan. Hayvonning amaldagi raqami: '+(a.newTag||'—'),dead:'Bu hayvon oʻlgan deb hisobdan chiqarilgan.',slaughtered:'Bu hayvon allaqachon soʻyilgan deb qayd etilgan.',transfer:'Hayvon oʻtkazma jarayonida — avval yangi egasi qabul qilsin.',death_req:'Oʻlim xabari tasdiqlanmagan.',tag_req:'Sirgʻa yoʻqolgan deb belgilangan.'}[a.status];
+    card=`${tagSvg(a.tag,a.status!=='active')}<div style="display:flex;gap:12px;align-items:center;margin:10px 0">${photo(a)}<div>${desc(a)} ${stBadge(a.status)}<div class="mut">Egasi: ${esc(h.name)} · ${esc(h.acc)}</div></div></div>
+    ${warn?`<div class="hint bad">${esc(warn)}</div>`:`<form id="qf"><label>Hayvonni topshirayotgan xonadon hisob raqami<input id="qAcc" required placeholder="XN-01-…"></label><div class="two"><label>Qushxona<input id="qN" required value="2-son qushxona"></label><label>Tirik vazni (kg)<input id="qW" type="number" min="0" inputmode="numeric"></label></div><button class="pri">Soʻyilganini qayd etish</button></form>`}`}
+  const done=S.log.filter(e=>e.action==='Qushxonada soʻyildi').slice(-8).reverse();
+  return `<div class="grid"><div class="panel"><h2>Sirgʻani tekshirish</h2><form id="qs" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Shtrix-kod yoki raqam<input id="qIn" value="${esc(qTag)}" placeholder="UZ 01 000004" autocomplete="off"></label><button class="pri">Tekshirish</button></form><div style="margin-top:16px">${card}</div></div>
+  <div class="panel"><h3>Oxirgi soʻyishlar</h3>${done.length?`<div class="list">${done.map(e=>`<div><b class="mono">${esc(e.tag)}</b><div class="mut">${fmtT(e.t)} · ${esc(e.detail)}</div></div>`).join('')}</div>`:'<p class="mut">Hali qayd yoʻq.</p>'}</div></div>`;
+}
+function bindQ(){
+  $('#qs').onsubmit=e=>{e.preventDefault();qTag=norm($('#qIn').value);render()};
+  $('#qf')&&($('#qf').onsubmit=e=>{e.preventDefault();const a=an(qTag),v=$('#qAcc').value.trim().toUpperCase();
+    if(v!==a.owner){log('Qushxona veterinari','Shubhali urinish',a.tag,`Topshiruvchi ${v||'—'} egasi emas (egasi ${a.owner})`);rerender();toast('Topshiruvchi bu hayvonning egasi emas! Holat qayd etildi.');return}
+    a.status='slaughtered';log('Qushxona veterinari','Qushxonada soʻyildi',a.tag,`${$('#qN').value}, egasi ${a.owner}${$('#qW').value?', '+$('#qW').value+' kg':''}`);rerender();toast('Qayd etildi')});
+}
+
+/* ---------- REGION ---------- */
+function vReg(){
+  const live=S.animals.filter(a=>!['dead','slaughtered','replaced'].includes(a.status));
+  const by=SPECIES.map(s=>[s,live.filter(a=>a.sp===s).length]);
+  const alerts=[...S.animals.filter(a=>a.status==='stolen').map(a=>['Oʻgʻirlangan',a.tag,hh(a.owner).name]),
+    ...S.animals.filter(a=>a.flag).map(a=>['Sirgʻa atayin yechilgan',a.tag,'eski '+a.prevTag]),
+    ...S.animals.filter(a=>a.review&&a.status==='active').map(a=>['Birlamchi roʻyxat — tekshiruv kerak',a.tag,hh(a.owner).name]),
+    ...S.log.filter(e=>e.action==='Shubhali urinish').map(e=>['Qushxonada shubhali urinish',e.tag,e.detail])];
+  const sales={};S.transfers.filter(t=>t.status==='accepted'&&t.kind==='sotuv').forEach(t=>{(sales[t.from]??={n:0,s:0});sales[t.from].n++;sales[t.from].s+=t.price});
+  let ok=true;S.log.forEach((e,i)=>{if(e.prev!==(i?S.log[i-1].hash:'00000000')||e.hash!==fnv(JSON.stringify([e.t,e.actor,e.action,e.tag,e.detail,e.prev])))ok=false});
+  return `<div class="stats"><div class="stat"><span class="mut">Hisobdagi bosh</span><b>${live.length}</b></div>${by.filter(x=>x[1]).map(([s,n])=>`<div class="stat"><span class="mut">${s}</span><b>${n}</b></div>`).join('')}<div class="stat"><span class="mut">Xonadonlar</span><b>${S.households.length}</b></div><div class="stat"><span class="mut">Ogohlantirishlar</span><b style="color:${alerts.length?'var(--red)':'inherit'}">${alerts.length}</b></div></div>
+  <div class="grid"><div>
+   <div class="panel"><h2>Ogohlantirishlar</h2>${alerts.length?`<div class="list">${alerts.map(([k,t,d])=>`<div class="item alert"><div><b>${esc(k)}</b><div class="mut">${esc(d)}</div></div><span class="mono">${esc(t)}</span></div>`).join('')}</div>`:'<div class="empty">Ogohlantirish yoʻq.</div>'}</div>
+   <div class="panel"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px"><h2 style="margin:0">Harakatlar tarixi</h2><span class="hint ${ok?'ok':'bad'}" style="padding:4px 10px">${ok?'Zanjir butun — yozuvlar oʻzgartirilmagan':'Zanjir buzilgan — yozuvlar oʻzgartirilgan!'}</span></div>
+   <div class="scroll"><table class="stack"><thead><tr><th>Vaqt</th><th>Kim</th><th>Harakat</th><th>Sirgʻa</th><th>Tafsilot</th></tr></thead><tbody>${S.log.slice().reverse().map(e=>`<tr><td class="mono">${fmtT(e.t)}</td><td>${esc(e.actor)}</td><td>${esc(e.action)}</td><td class="mono">${esc(e.tag)}</td><td>${esc(e.detail)}</td></tr>`).join('')}</tbody></table></div></div>
+  </div><div>
+   <div class="panel"><h2>Sotuvdan daromad</h2><p class="mut">Qabul qilingan sotuv oʻtkazmalari asosida. Stavka — namuna, amaldagi qonunchilikka moslang.</p>
+    <label style="margin-bottom:12px">Soliq stavkasi, %<input id="tax" type="number" min="0" max="100" value="${S.taxRate}"></label>
+    ${Object.keys(sales).length?`<table><thead><tr><th>Xonadon</th><th class="n">Sotuv</th><th class="n">Summa</th><th class="n">Soliq</th></tr></thead><tbody>${Object.entries(sales).map(([acc,v])=>`<tr><td>${esc(hh(acc).name)}<div class="mono mut">${esc(acc)}</div></td><td class="n">${v.n}</td><td class="n">${som(v.s)}</td><td class="n">${som(v.s*S.taxRate/100)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Sotuv yoʻq.</div>'}</div>
+   <div class="panel"><h3>Hayvonni izlash</h3><form id="rs" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Sirgʻa raqami<input id="rsIn" placeholder="UZ 01 000001"></label><button>Izlash</button></form><div id="rsOut" style="margin-top:12px"></div></div>
+  </div></div>`;
+}
+function bindReg(){
+  $('#tax').oninput=e=>{S.taxRate=Math.max(0,+e.target.value||0);save()};$('#tax').onchange=()=>render();
+  $('#rs').onsubmit=e=>{e.preventDefault();const a=an(norm($('#rsIn').value)),o=$('#rsOut');
+    if(!a){o.innerHTML='<div class="hint bad">Topilmadi</div>';return}
+    const ev=S.log.filter(x=>x.tag===a.tag||x.detail.includes(a.tag));
+    o.innerHTML=`${photo(a)}<p>${desc(a)} ${stBadge(a.status)}<br><span class="mut">Egasi: ${esc(hh(a.owner).name)} · ${esc(a.owner)} · ${esc(a.origin)}</span></p><div class="list">${ev.map(x=>`<div><b>${esc(x.action)}</b><div class="mut">${fmtT(x.t)} · ${esc(x.actor)} · ${esc(x.detail)}</div></div>`).join('')}</div>`};
+}
+
+/* ---------- shell ---------- */
+function render(){
+  $('#roles').innerHTML=ROLES.map(([k,n])=>`<button role="tab" aria-selected="${k===role}" data-r="${k}">${n}</button>`).join('');
+  $('#roles').querySelectorAll('button').forEach(b=>b.onclick=()=>{role=b.dataset.r;location.hash=role;render()});
+  const v={egasi:vOwner,vet:vVet,qushxona:vQ,viloyat:vReg}[role]();
+  $('#view').innerHTML=v+`<div class="foot"><span class="mut">Namuna maʼlumotlar bilan prototip. Maʼlumotlar faqat shu brauzerda saqlanadi.</span><button class="sm" id="reset">Namunani qayta tiklash</button></div>`;
+  ({egasi:bindOwner,vet:bindVet,qushxona:bindQ,viloyat:bindReg})[role]();
+  $('#reset').onclick=()=>modal(`<h2>Qayta tiklash</h2><p>Barcha kiritilgan maʼlumotlar oʻchib, namuna holatiga qaytadi.</p><div style="display:flex;gap:8px;justify-content:end"><button data-close>Bekor</button><button class="pri" id="rsY">Tiklash</button></div>`,d=>d.querySelector('#rsY').onclick=()=>{seed();me=null;qTag='';d.close();render();toast('Namuna tiklandi')});
+}
+const fromHash=()=>{const h=location.hash.slice(1);if(ROLES.some(r=>r[0]===h))role=h};
+addEventListener('hashchange',()=>{fromHash();render()});
+load();fromHash();render();
+}
+</script>
+</body>
+</html>
