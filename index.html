@@ -121,6 +121,10 @@ const norm=v=>{let d=String(v).replace(/\D/g,'');if(d.length>6)d=d.slice(-6);ret
 const fnv=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(16).padStart(8,'0')};
 
 const ph=v=>String(v).replace(/\D/g,'').slice(-9);
+const TR_TTL=72*36e5;
+const mask=n=>String(n||'').split(/\s+/).map((w,i)=>i?w.charAt(0)+'.':w).join(' ');
+const hoOk=a=>a.handover&&a.handover.exp>Date.now();
+function expire(){let ch=false;S.transfers.forEach(t=>{if(t.status==='pending'&&t.t+TR_TTL<Date.now()){t.status='expired';const a=an(t.tag);if(a.status==='transfer')a.status='active';log('Tizim','Oʻtkazma muddati oʻtdi (72 soat)',t.tag,`${t.from} → ${t.to}, hayvon egasida qoldi`);ch=true}});if(ch)save()}
 const fmtPh=p=>p?`+998 ${p.slice(0,2)} ${p.slice(2,5)} ${p.slice(5,7)} ${p.slice(7)}`:'—';
 let S, sess=null, role='', me=null;
 function seed(){
@@ -142,7 +146,7 @@ function seed(){
   save();
 }
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}if(!S||!S.households)seed()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Brauzer xotirasi toʻldi — rasmlar hajmini kamaytiring')}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(e&&e.name==='QuotaExceededError')toast('Brauzer xotirasi toʻldi — rasmlar hajmini kamaytiring')}}
 function log(actor,action,tag,detail,t){
   const prev=S.log.length?S.log[S.log.length-1].hash:'00000000';
   const e={t:t||Date.now(),actor,action,tag:tag||'',detail:detail||'',prev};
@@ -155,7 +159,7 @@ function openAcc(f,actor,t){S.seq.acc++;const acc='XN-01-'+pad(S.seq.acc,6);S.ho
 const who=()=>sess?.type==='staff'?(RN[stf().role]+': '+stf().name):'Egasi: '+me;
 const stf=()=>S.staff.find(u=>u.login===sess?.login);
 function reg(acc,f,actor,t,origin){S.seq.tag++;const tag=tagNo(S.seq.tag);S.animals.push({tag,owner:acc,status:'active',photo:'',...f,origin:origin||'Birlamchi roʻyxat',t:t||Date.now()});log(actor,'Roʻyxatga olindi',tag,`${f.sp}, ${acc} hisobiga. Kelib chiqishi: ${origin||'birlamchi roʻyxat'}`,t);return tag}
-function send(tag,from,to,kind,price,t){S.seq.tr++;const tr={id:S.seq.tr,tag,from,to,kind,price:+price||0,status:'pending',t:t||Date.now()};S.transfers.push(tr);an(tag).status='transfer';log('Egasi: '+from,'Oʻtkazma yuborildi',tag,`${from} → ${to} (${kind==='sotuv'?'sotuv, '+som(price):'sovgʻa/berish'})`,t);return tr}
+function send(tag,from,to,kind,price,t){S.seq.tr++;const tr={id:S.seq.tr,tag,from,to,kind,price:+price||0,status:'pending',t:t||Date.now()};S.transfers.push(tr);an(tag).status='transfer';delete an(tag).handover;log('Egasi: '+from,'Oʻtkazma yuborildi',tag,`${from} → ${to} (${kind==='sotuv'?'sotuv, '+som(price):'sovgʻa/berish'})`,t);return tr}
 function accept(tr,t){tr.status='accepted';tr.done=t||Date.now();const a=an(tr.tag);a.owner=tr.to;a.status='active';log('Egasi: '+tr.to,'Oʻtkazma qabul qilindi',tr.tag,`Yangi egasi ${tr.to}`,t)}
 
 /* ---------- ear tag picture ---------- */
@@ -200,11 +204,13 @@ function vOwner(){
      <div class="acts">${a.status==='active'?`<button class="sm pri" data-send="${esc(a.tag)}">Joʻnatish</button>`:''}
       <button class="sm" data-photo="${esc(a.tag)}">${a.photo?'Rasmni yangilash':'Rasm qoʻshish'}</button>
       ${a.status==='active'?`<button class="sm" data-rep="${esc(a.tag)}">Xabar berish</button>`:''}
+      ${a.status==='active'&&!hoOk(a)?`<button class="sm" data-ho="${esc(a.tag)}">Qushxonaga topshirish</button>`:''}
+      ${a.status==='active'&&hoOk(a)?`<div class="sms" style="width:100%">Qushxonaga topshirish kodi: <b>${esc(a.handover.code)}</b><br>${esc(a.handover.place)} · ${fmtT(a.handover.exp)} gacha. Kodni faqat qushxona veterinariga ayting. <button class="sm" data-hoc="${esc(a.tag)}">Bekor qilish</button></div>`:''}
       ${a.status==='stolen'?`<button class="sm" data-found="${esc(a.tag)}">Topildi</button>`:''}</div></div>`).join('')}</div>`:`<div class="empty">Hisobingizda hayvon yoʻq.</div>`}
    </div></div>
    <div>
-    <div class="panel"><h3>Kiruvchi oʻtkazmalar</h3>${inc.length?`<div class="list">${inc.map(t=>{const a=an(t.tag),f=hh(t.from);return `<div class="item"><div><b class="mono">${esc(t.tag)}</b> · ${esc(a.sp)}<div class="mut">${esc(f.name)} (${esc(t.from)}) dan · ${t.kind==='sotuv'?som(t.price):'sovgʻa'}</div></div><div style="display:flex;gap:6px"><button class="sm pri" data-acc="${t.id}">Qabul qilish</button><button class="sm" data-rej="${t.id}">Rad etish</button></div></div>`}).join('')}</div>`:`<p class="mut">Kutilayotgan oʻtkazma yoʻq.</p>`}</div>
-    <div class="panel"><h3>Chiquvchi oʻtkazmalar</h3>${out.length?`<div class="list">${out.map(t=>`<div class="item"><div><b class="mono">${esc(t.tag)}</b><div class="mut">→ ${esc(hh(t.to).name)} (${esc(t.to)}) tasdigʻini kutmoqda</div></div><button class="sm" data-can="${t.id}">Bekor qilish</button></div>`).join('')}</div>`:`<p class="mut">Yoʻq.</p>`}</div>
+    <div class="panel"><h3>Kiruvchi oʻtkazmalar</h3>${inc.length?`<div class="list">${inc.map(t=>{const a=an(t.tag),f=hh(t.from);return `<div class="item"><div><b class="mono">${esc(t.tag)}</b> · ${esc(a.sp)}<div class="mut">${esc(mask(f.name))} (${esc(t.from)}) dan · ${t.kind==='sotuv'?som(t.price):'sovgʻa'} · ${fmtT(t.t+TR_TTL)} gacha</div></div><div style="display:flex;gap:6px"><button class="sm pri" data-acc="${t.id}">Qabul qilish</button><button class="sm" data-rej="${t.id}">Rad etish</button></div></div>`}).join('')}</div>`:`<p class="mut">Kutilayotgan oʻtkazma yoʻq.</p>`}</div>
+    <div class="panel"><h3>Chiquvchi oʻtkazmalar</h3>${out.length?`<div class="list">${out.map(t=>`<div class="item"><div><b class="mono">${esc(t.tag)}</b><div class="mut">→ ${esc(mask(hh(t.to).name))} (${esc(t.to)}) tasdigʻini kutmoqda, ${fmtT(t.t+TR_TTL)} gacha</div></div><button class="sm" data-can="${t.id}">Bekor qilish</button></div>`).join('')}</div>`:`<p class="mut">Yoʻq.</p>`}</div>
     <div class="panel"><h3>Tarix</h3>${hist.length?`<div class="list">${hist.map(e=>`<div><b>${esc(e.action)}</b> <span class="mono">${esc(e.tag)}</span><div class="mut">${fmtT(e.t)} · ${esc(e.detail)}</div></div>`).join('')}</div>`:'<p class="mut">Hozircha boʻsh.</p>'}</div>
    </div></div>`;
 }
@@ -212,6 +218,8 @@ function bindOwner(){
   document.querySelectorAll('[data-photo]').forEach(b=>b.onclick=()=>photoPick(u=>{const a=an(b.dataset.photo);a.photo=u;log('Egasi: '+me,'Rasm qoʻshildi',a.tag,'Egasi hayvon rasmini yukladi');rerender();toast('Rasm saqlandi')}));
   document.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>sendDlg(b.dataset.send));
   document.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>repDlg(b.dataset.rep));
+  document.querySelectorAll('[data-ho]').forEach(b=>b.onclick=()=>hoDlg(b.dataset.ho));
+  document.querySelectorAll('[data-hoc]').forEach(b=>b.onclick=()=>{const a=an(b.dataset.hoc);delete a.handover;log('Egasi: '+me,'Qushxonaga topshirish bekor qilindi',a.tag,'');rerender()});
   document.querySelectorAll('[data-found]').forEach(b=>b.onclick=()=>{const a=an(b.dataset.found);a.status='active';log('Egasi: '+me,'Topildi deb belgilandi',a.tag,'Qidiruv bekor qilindi');rerender();toast('Hayvon yana faol')});
   document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{accept(S.transfers.find(t=>t.id==b.dataset.acc));rerender();toast('Hayvon hisobingizga qoʻshildi')});
   document.querySelectorAll('[data-rej],[data-can]').forEach(b=>b.onclick=()=>{const id=b.dataset.rej||b.dataset.can,t=S.transfers.find(x=>x.id==id);t.status=b.dataset.rej?'rejected':'cancelled';an(t.tag).status='active';log('Egasi: '+me,b.dataset.rej?'Oʻtkazma rad etildi':'Oʻtkazma bekor qilindi',t.tag,`${t.from} → ${t.to}`);rerender()});
@@ -223,9 +231,18 @@ function sendDlg(tag){
   <div class="two"><label>Turi<select id="kind"><option value="sotuv">Sotuv</option><option value="sovga">Sovgʻa / bepul berish</option></select></label><label id="prL">Narxi (soʻm)<input id="pr" type="number" min="0" step="10000" inputmode="numeric"></label></div>
   <div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>Bekor</button><button class="pri" id="go" disabled>Joʻnatish</button></div></form>`,d=>{
     const to=d.querySelector('#to'),w=d.querySelector('#whom'),go=d.querySelector('#go'),k=d.querySelector('#kind');
-    to.oninput=()=>{const v=to.value.trim().toUpperCase(),h=hh(v);if(v===me){w.className='hint bad';w.textContent='Oʻz hisobingizga joʻnatib boʻlmaydi';go.disabled=true}else if(h){w.className='hint ok';w.textContent='Qabul qiluvchi: '+h.name+' — '+h.addr;go.disabled=false}else{w.className='hint wait';w.textContent=v?'Bunday hisob raqam topilmadi':'Raqamni kiriting';go.disabled=true}};
+    to.oninput=()=>{const v=to.value.trim().toUpperCase(),h=hh(v);if(v===me){w.className='hint bad';w.textContent='Oʻz hisobingizga joʻnatib boʻlmaydi';go.disabled=true}else if(h){w.className='hint ok';w.textContent='Qabul qiluvchi: '+mask(h.name)+' — ism toʻgʻriligini tekshiring';go.disabled=false}else{w.className='hint wait';w.textContent=v?'Bunday hisob raqam topilmadi':'Raqamni kiriting';go.disabled=true}};
     k.onchange=()=>d.querySelector('#prL').hidden=k.value!=='sotuv';
     d.querySelector('#sf').onsubmit=e=>{e.preventDefault();send(tag,me,to.value.trim().toUpperCase(),k.value,k.value==='sotuv'?d.querySelector('#pr').value:0);d.close();rerender();toast('Oʻtkazma yuborildi — qabul qiluvchi tasdigʻi kutilmoqda')};
+  });
+}
+function hoDlg(tag){
+  const places=[...new Set(S.staff.filter(u=>u.role==='qushxona'&&u.place&&!u.off).map(u=>u.place))];
+  modal(`<h2>Qushxonaga topshirish</h2>${tagSvg(tag)}<p class="mut" style="margin:0">Tizim 6 xonali kod beradi. Hayvonni olib borgan odam shu kodni qushxona veterinariga aytadi. Kodsiz hayvon soʻyilmaydi, shuning uchun begona odam uni topshira olmaydi.</p>
+  <form id="hof"><label>Qushxona<select id="hoP">${places.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label>
+  <div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>Bekor</button><button class="pri" ${places.length?'':'disabled'}>Kod olish</button></div></form>`,d=>{
+    d.querySelector('#hof').onsubmit=e=>{e.preventDefault();const a=an(tag);a.handover={code:String(100000+Math.floor(Math.random()*900000)),place:d.querySelector('#hoP').value,exp:Date.now()+864e5};
+      log('Egasi: '+me,'Qushxonaga topshirish tasdiqlandi',tag,a.handover.place);d.close();rerender();toast('Kod tayyor — 24 soat amal qiladi')};
   });
 }
 function repDlg(tag){
@@ -304,16 +321,17 @@ function vQ(){
   else if(a){const h=hh(a.owner);
     const warn={stolen:'DIQQAT: hayvon oʻgʻirlangan deb qidiruvda! Qabul qilmang, huquq-tartibot organlariga xabar bering.',replaced:'Bu sirgʻa yopilgan. Hayvonning amaldagi raqami: '+(a.newTag||'—'),dead:'Bu hayvon oʻlgan deb hisobdan chiqarilgan.',slaughtered:'Bu hayvon allaqachon soʻyilgan deb qayd etilgan.',transfer:'Hayvon oʻtkazma jarayonida — avval yangi egasi qabul qilsin.',death_req:'Oʻlim xabari tasdiqlanmagan.',tag_req:'Sirgʻa yoʻqolgan deb belgilangan.'}[a.status];
     card=`${tagSvg(a.tag,a.status!=='active')}<div style="display:flex;gap:12px;align-items:center;margin:10px 0">${photo(a)}<div>${desc(a)} ${stBadge(a.status)}<div class="mut">Egasi: ${esc(h.name)} · ${esc(h.acc)}</div></div></div>
-    ${warn?`<div class="hint bad">${esc(warn)}</div>`:`<form id="qf"><label>Hayvonni topshirayotgan xonadon hisob raqami<input id="qAcc" required placeholder="XN-01-…"></label><div class="two"><label>Qushxona<input id="qN" required value="${esc(stf()?.place||'')}"></label><label>Tirik vazni (kg)<input id="qW" type="number" min="0" inputmode="numeric"></label></div><button class="pri">Soʻyilganini qayd etish</button></form>`}`}
+    ${warn?`<div class="hint bad">${esc(warn)}</div>`:`${hoOk(a)?'<div class="hint ok" style="margin-bottom:12px">Egasi ilovada topshirishni tasdiqlagan. Topshiruvchidan 6 xonali kodni soʻrang.</div>':'<div class="hint wait" style="margin-bottom:12px">Egasi ilovada qushxonaga topshirishni tasdiqlamagan. Kodsiz qabul qilmang.</div>'}<form id="qf"><label>Egasi bergan topshirish kodi<input id="qAcc" required inputmode="numeric" maxlength="6" autocomplete="off"></label><div class="two"><label>Qushxona<input id="qN" required readonly value="${esc(stf()?.place||'')}"></label><label>Tirik vazni (kg)<input id="qW" type="number" min="0" inputmode="numeric"></label></div><button class="pri">Soʻyilganini qayd etish</button></form>`}`}
   const done=S.log.filter(e=>e.action==='Qushxonada soʻyildi').slice(-8).reverse();
   return `<div class="grid"><div class="panel"><h2>Sirgʻani tekshirish</h2><form id="qs" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Shtrix-kod yoki raqam<input id="qIn" value="${esc(qTag)}" placeholder="UZ 01 000004" autocomplete="off"></label><button class="pri">Tekshirish</button></form><div style="margin-top:16px">${card}</div></div>
   <div class="panel"><h3>Oxirgi soʻyishlar</h3>${done.length?`<div class="list">${done.map(e=>`<div><b class="mono">${esc(e.tag)}</b><div class="mut">${fmtT(e.t)} · ${esc(e.detail)}</div></div>`).join('')}</div>`:'<p class="mut">Hali qayd yoʻq.</p>'}</div></div>`;
 }
 function bindQ(){
   $('#qs').onsubmit=e=>{e.preventDefault();qTag=norm($('#qIn').value);render()};
-  $('#qf')&&($('#qf').onsubmit=e=>{e.preventDefault();const a=an(qTag),v=$('#qAcc').value.trim().toUpperCase();
-    if(v!==a.owner){log(who(),'Shubhali urinish',a.tag,`Topshiruvchi ${v||'—'} egasi emas (egasi ${a.owner})`);rerender();toast('Topshiruvchi bu hayvonning egasi emas! Holat qayd etildi.');return}
-    a.status='slaughtered';log(who(),'Qushxonada soʻyildi',a.tag,`${$('#qN').value}, egasi ${a.owner}${$('#qW').value?', '+$('#qW').value+' kg':''}`);rerender();toast('Qayd etildi')});
+  $('#qf')&&($('#qf').onsubmit=e=>{e.preventDefault();const a=an(qTag),v=$('#qAcc').value.trim(),pl=stf()?.place||'';
+    const why=!hoOk(a)?'egasi topshirishni tasdiqlamagan':a.handover.code!==v?'kod notoʻgʻri':a.handover.place!==pl?'kod boshqa qushxona uchun berilgan ('+a.handover.place+')':'';
+    if(why){log(who(),'Shubhali urinish',a.tag,`${pl}: ${why} (egasi ${a.owner})`);rerender();toast('Soʻyish mumkin emas: '+why+'. Holat qayd etildi.');return}
+    delete a.handover;a.status='slaughtered';log(who(),'Qushxonada soʻyildi',a.tag,`${$('#qN').value}, egasi ${a.owner}${$('#qW').value?', '+$('#qW').value+' kg':''}`);rerender();toast('Qayd etildi')});
 }
 
 /* ---------- REGION ---------- */
@@ -411,6 +429,7 @@ function logout(){sess=null;try{sessionStorage.removeItem(SKEY)}catch(e){}qTag='
 
 /* ---------- shell ---------- */
 function render(){
+  expire();
   if(sess&&sess.type==='owner'&&!hh(sess.acc))sess=null;
   if(sess&&sess.type==='staff'&&(!stf()||stf().off))sess=null;
   role=!sess?'':sess.type==='owner'?'egasi':stf().role;me=sess?.type==='owner'?sess.acc:null;
