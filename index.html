@@ -47,6 +47,9 @@ header{padding-bottom:20px}
 .inst{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;background:var(--card);border:2px solid var(--tag);border-radius:16px;padding:14px 16px;margin-bottom:16px}
 .inst button{flex:none}
 @media(display-mode:standalone){header{padding-top:max(20px,env(safe-area-inset-top))}}
+.or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:14px;margin:14px 0 10px}.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.steps{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}.steps span{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--bg);color:var(--mut)}.steps span.on{background:var(--tag);color:#1f1b16;font-weight:600}
+.track{margin:12px 0 0;padding-left:22px;display:grid;gap:8px}.track li{color:var(--mut)}.track li.ok{color:var(--ok);font-weight:600}
 .demo{margin-top:16px;font-size:14px}.demo summary{cursor:pointer;font-weight:600;min-height:32px}
 .demo table td{padding:5px 4px}
 main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 64px}
@@ -296,7 +299,7 @@ function bindVet(){
     const acc=openAcc(f,who());rerender();toast('Ochildi: '+acc+'. Egasiga SMS yuborildi')};
   document.querySelectorAll('[data-appok]').forEach(b=>b.onclick=()=>{const a=S.apps.find(x=>x.id==b.dataset.appok),er=dupErr(a);
     if(er){toast(er);return}
-    a.status='approved';a.acc=openAcc({name:a.name,jsh:a.jsh,phone:a.phone,addr:a.addr},who());rerender();toast('Hisob ochildi: '+a.acc+'. Egasiga SMS yuborildi')});
+    approveApp(a,who());rerender();toast('Hisob ochildi: '+a.acc+'. Egasiga SMS yuborildi')});
   document.querySelectorAll('[data-appno]').forEach(b=>b.onclick=()=>{const a=S.apps.find(x=>x.id==b.dataset.appno);a.status='rejected';log(who(),'Ariza rad etildi','',a.name+', '+fmtPh(a.phone));rerender()});
   $('#rgf').onsubmit=e=>{e.preventDefault();const acc=$('#rAcc').value,h=$('#rHint');let origin='Birlamchi roʻyxat';
     if(or.value==='born'){const m=an(norm($('#rMom').value));
@@ -366,7 +369,7 @@ function vReg(){
     ${Object.keys(sales).length?`<table><thead><tr><th>Xonadon</th><th class="n">Sotuv</th><th class="n">Summa</th><th class="n">Soliq</th></tr></thead><tbody>${Object.entries(sales).map(([acc,v])=>`<tr><td>${esc(hh(acc).name)}<div class="mono mut">${esc(acc)}</div></td><td class="n">${v.n}</td><td class="n">${som(v.s)}</td><td class="n">${som(v.s*S.taxRate/100)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Sotuv yoʻq.</div>'}</div>
    <div class="panel"><h3>Hayvonni izlash</h3><form id="rs" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Sirgʻa raqami<input id="rsIn" placeholder="UZ 01 000001"></label><button>Izlash</button></form><div id="rsOut" style="margin-top:12px"></div></div>
    <div class="panel"><h2>Xodimlar</h2><p class="mut" style="margin-top:0">Veterinar va qushxona xodimlariga kirish huquqini faqat viloyat beradi.</p>
-    <div class="list" style="margin-bottom:16px">${S.staff.map(u=>`<div class="item"><div><b>${esc(u.name)}</b><div class="mut">${esc(RN[u.role])}${u.place?' · '+esc(u.place):''} · login: <span class="mono">${esc(u.login)}</span></div></div>${u.off?'<span class="st bad">Bloklangan</span>':''}${u.login!==sess.login?`<button class="sm" data-stoff="${esc(u.login)}">${u.off?'Ochish':'Bloklash'}</button>`:''}</div>`).join('')}</div>
+    <div class="list" style="margin-bottom:16px">${S.staff.map(u=>`<div class="item"><div><b>${esc(u.name)}</b><div class="mut">${esc(RN[u.role])}${u.place?' · '+esc(u.place):''} · login: <span class="mono">${esc(u.login)}</span></div></div>${u.pending?`<span class="st wait">Ariza${u.district?' · '+esc(u.district):''}${u.phone?' · '+fmtPh(u.phone):''}</span><span style="display:flex;gap:6px"><button class="sm pri" data-stok="${esc(u.login)}">Tasdiqlash</button><button class="sm" data-stno="${esc(u.login)}">Rad etish</button></span>`:`${u.off?'<span class="st bad">Bloklangan</span>':''}${u.login!==sess.login?`<button class="sm" data-stoff="${esc(u.login)}">${u.off?'Ochish':'Bloklash'}</button>`:''}`}</div>`).join('')}</div>
     <form id="sf2"><label>F.I.Sh.<input id="uN" required></label><div class="two"><label>Rol<select id="uR"><option value="vet">Veterinar</option><option value="qushxona">Qushxona veterinari</option><option value="viloyat">Viloyat nazorati</option></select></label><label>Qushxona nomi<input id="uP" placeholder="faqat qushxona uchun"></label>
     <label>Login<input id="uL" required autocomplete="off"></label><label>Boshlangʻich parol<input id="uW" required minlength="6" autocomplete="new-password"></label></div><div id="uHint" class="hint bad" hidden></div><button class="pri">Xodim qoʻshish</button></form></div>
   </div></div>`;
@@ -381,11 +384,26 @@ function bindReg(){
   $('#sf2').onsubmit=e=>{e.preventDefault();const l=$('#uL').value.trim().toLowerCase(),h=$('#uHint');
     if(S.staff.some(u=>u.login===l)){h.hidden=false;h.textContent='Bu login band';return}
     S.staff.push({login:l,name:$('#uN').value.trim(),role:$('#uR').value,place:$('#uP').value.trim(),pass:fnv($('#uW').value)});log(who(),'Xodim qoʻshildi','',`${$('#uN').value.trim()} — ${RN[$('#uR').value]}`);rerender();toast('Xodim qoʻshildi')};
+  document.querySelectorAll('[data-stok]').forEach(b=>b.onclick=()=>{const u=S.staff.find(x=>x.login===b.dataset.stok);u.pending=false;u.off=false;log(who(),'Xodim arizasi tasdiqlandi','',u.name+' — '+RN[u.role]);rerender();toast('Tasdiqlandi: '+u.name+' endi kira oladi')});
+  document.querySelectorAll('[data-stno]').forEach(b=>b.onclick=()=>{const i=S.staff.findIndex(x=>x.login===b.dataset.stno),u=S.staff[i];S.staff.splice(i,1);log(who(),'Xodim arizasi rad etildi','',u.name);rerender()});
   document.querySelectorAll('[data-stoff]').forEach(b=>b.onclick=()=>{const u=S.staff.find(x=>x.login===b.dataset.stoff);u.off=!u.off;log(who(),u.off?'Xodim bloklandi':'Xodim blokdan chiqarildi','',u.name);rerender()});
 }
 
 /* ---------- AUTH ---------- */
-let av='login',lt='owner',act=null,applied=null;
+let av='login',lt='owner',act=null,applied=null,rgs=null;
+const TUMAN=['Markaziy tuman','Shimoliy tuman','Janubiy tuman','Sharqiy tuman','Gʻarbiy tuman'];
+/* ariza egasi (roʻyxatdan oʻtgan, hali hisob ochilmagan) kabineti */
+const myApp=()=>S.apps.find(a=>a.id===sess?.id);
+function vApp(){const a=myApp(),done=a.status==='approved';
+  const steps=[['Roʻyxatdan oʻtdingiz, telefon tasdiqlandi',true],['Tuman veterinari xonadoningizga keladi, shaxsingiz va hayvonlarni koʻradi',done],['Xonadon hisob raqami ochiladi',done],['Hayvonlarga sirgʻa taqilib, hisobingizga qoʻshiladi',false]];
+  return `<div class="auth panel"><h2>${a.status==='rejected'?'Ariza rad etildi':'Arizangiz koʻrib chiqilmoqda'}</h2><p class="mut">Ariza raqami A-${pad(a.id,5)} · ${fmtT(a.t)}</p>
+   ${a.status==='rejected'?`<div class="hint bad">${esc(a.reason||'Tuman veterinariya boʻlimiga murojaat qiling.')}</div>`:`<ol class="track">${steps.map(([t,ok])=>`<li class="${ok?'ok':''}">${t}</li>`).join('')}</ol>`}
+   <table style="margin-top:12px"><tbody><tr><td class="mut">F.I.Sh.</td><td>${esc(a.name)}</td></tr><tr><td class="mut">Telefon</td><td>${fmtPh(a.phone)}</td></tr><tr><td class="mut">Manzil</td><td>${esc(a.addr)}</td></tr></tbody></table>
+   ${a.status==='new'?`<div class="sms" style="margin-top:16px"><b style="font-size:16px;letter-spacing:0">Sinov rejimi</b><br>Haqiqiy tizimda bu bosqichni veterinar bajaradi. Sinab koʻrish uchun veterinar tasdigʻini shu yerda taqlid qilishingiz mumkin: hisob ochiladi va sinov uchun 2 ta hayvon qoʻshiladi.<br><button class="pri" id="simOk" style="margin-top:10px">Veterinar tasdiqladi deb hisoblash</button></div><p class="mut">Yoki veterinar sifatida kiring (<b>vet</b> / <b>vet123</b>) va arizani “Hisob ochish uchun arizalar” boʻlimida tasdiqlang.</p>`:''}</div>`}
+function bindApp(){$('#simOk')&&($('#simOk').onclick=()=>{const a=myApp();const acc=approveApp(a,'Sinov rejimi (veterinar oʻrniga)');
+  reg2(acc,'Qoramol','Urgʻochi','Mahalliy','Qizgʻish');reg2(acc,'Qoʻy','Erkak','Hisori','Oq');rerender();toast('Hisob ochildi: '+acc)})}
+function reg2(acc,sp,sex,breed,color){reg(acc,{sp,sex,breed,color,born:'2024-05-01',marks:''},'Sinov rejimi',null,'Birlamchi roʻyxat — viloyat tekshiruvida')}
+function approveApp(a,actor){a.status='approved';a.acc=openAcc({name:a.name,jsh:a.jsh,phone:a.phone,addr:a.addr},actor);const h=hh(a.acc);if(a.pin){h.pin=a.pin;h.active=true}return a.acc}
 const field=(id,label,attrs)=>`<label>${label}<input id="${id}" ${attrs||''}></label>`;
 const errBox=`<div id="aErr" class="hint bad" hidden></div>`;
 function aErr(m){const e=$('#aErr');e.hidden=false;e.textContent=m}
@@ -393,30 +411,38 @@ function vAuth(){
   if(av==='login')return `<div class="auth panel"><h2>Kirish</h2><p class="mut">Har bir foydalanuvchi faqat oʻz kabinetini koʻradi.</p>
    <div class="seg" role="tablist"><button role="tab" aria-selected="${lt==='owner'}" data-lt="owner">Uy egasi</button><button role="tab" aria-selected="${lt==='staff'}" data-lt="staff">Xodim</button></div>
    ${lt==='owner'?`<form id="lf">${field('lP','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67" autocomplete="tel"')}${field('lPin','PIN-kod (4 raqam)','required type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"')}${errBox}<button class="pri">Kirish</button></form>
-    <div style="display:grid;gap:2px;margin-top:12px"><button class="lnk" data-av="activate">Birinchi marta kiryapman / PIN-kodni unutdim</button><button class="lnk" data-av="apply">Hisob raqamim yoʻq — ariza berish</button><button class="lnk" data-av="status">Ariza holatini bilish</button></div>`
-   :`<form id="sfL">${field('sL','Login','required autocomplete="username"')}${field('sW','Parol','required type="password" autocomplete="current-password"')}${errBox}<button class="pri">Kirish</button></form><p class="mut">Xodimlarga login va parolni viloyat veterinariya boshqarmasi beradi. Haqiqiy tizimda kirish OneID orqali boʻladi.</p>`}
+    <div class="or">yoki</div><button data-av="apply" style="width:100%">Roʻyxatdan oʻtish</button>
+    <div style="display:grid;gap:2px;margin-top:12px"><button class="lnk" data-av="activate">Veterinar hisob ochib bergan — birinchi kirish</button><button class="lnk" data-av="activate">PIN-kodni unutdim</button><button class="lnk" data-av="status">Ariza holatini bilish</button></div>`
+   :`<form id="sfL">${field('sL','Login','required autocomplete="username"')}${field('sW','Parol','required type="password" autocomplete="current-password"')}${errBox}<button class="pri">Kirish</button></form>
+    <div class="or">yoki</div><button data-av="sreg" style="width:100%">Xodim sifatida roʻyxatdan oʻtish</button><p class="mut">Xodim arizasini viloyat veterinariya boshqarmasi tasdiqlaydi. Haqiqiy tizimda kirish OneID orqali boʻladi.</p>`}
    <details class="demo"><summary>Sinab koʻrish uchun namuna maʼlumotlar</summary><table><tbody>
-    <tr><td>Uy egasi</td><td>tel <b>90 111 11 01</b>, PIN <b>1111</b></td></tr>
+    <tr><td>Yangi foydalanuvchi</td><td>“Roʻyxatdan oʻtish” tugmasi, istalgan maʼlumot bilan</td></tr><tr><td>Uy egasi</td><td>tel <b>90 111 11 01</b>, PIN <b>1111</b></td></tr>
     <tr><td>Birinchi kirish</td><td>hisob <b>XN-01-000002</b>, tel <b>90 111 11 02</b></td></tr>
     <tr><td>Veterinar</td><td><b>vet</b> / <b>vet123</b></td></tr><tr><td>Qushxona</td><td><b>qushxona</b> / <b>qush123</b></td></tr><tr><td>Viloyat</td><td><b>viloyat</b> / <b>admin123</b></td></tr></tbody></table></details></div>`;
   if(av==='activate'){const back=`<button class="lnk" data-av="login">← Kirishga qaytish</button>`;
     if(!act||act.step===1)return `<div class="auth panel"><h2>Ilovani faollashtirish</h2><p class="mut">Hisob raqamingizni veterinar ochadi va SMS orqali yuboradi. Uni va veterinarga bergan telefon raqamingizni kiriting.</p><form id="a1">${field('aAcc','Xonadon hisob raqami','required placeholder="XN-01-000010" autocomplete="off"')}${field('aPh','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67"')}${errBox}<button class="pri">SMS-kod olish</button></form>${back}</div>`;
     if(act.step===2)return `<div class="auth panel"><h2>SMS-kodni kiriting</h2><p class="mut">${fmtPh(act.phone)} raqamiga 4 xonali kod yuborildi.</p><div class="sms">Namuna rejimi: SMS haqiqatda yuborilmaydi. Kod: <b>${act.code}</b></div><form id="a2">${field('aCode','Kod','required inputmode="numeric" maxlength="4" autocomplete="one-time-code"')}${errBox}<button class="pri">Tasdiqlash</button></form>${back}</div>`;
     return `<div class="auth panel"><h2>PIN-kod oʻrnating</h2><p class="mut">${esc(hh(act.acc).name)}, keyingi safar telefon raqam va shu PIN-kod bilan kirasiz. PIN-kodni hech kimga aytmang.</p><form id="a3">${field('aPin','Yangi PIN-kod (4 raqam)','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${field('aPin2','PIN-kodni takrorlang','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${errBox}<button class="pri">Saqlash va kirish</button></form></div>`}
-  if(av==='apply')return applied?`<div class="auth panel"><h2>Ariza qabul qilindi</h2><div class="hint ok">Ariza raqami: ${applied}</div><p>Tuman veterinari xonadoningizga kelib, shaxsingizni va hayvonlaringizni koʻradi. Shundan soʻng hisob raqamingiz ochiladi va telefoningizga SMS keladi.</p><p class="mut">Holatini “Ariza holatini bilish” orqali tekshirishingiz mumkin.</p><button class="pri" data-av="login">Kirish sahifasiga</button></div>`
-    :`<div class="auth panel"><h2>Hisob ochish uchun ariza</h2><p class="mut">Hayvon boqadigan xonadon egasi toʻldiradi. Bitta xonadonga bitta hisob ochiladi.</p><form id="apf">${field('pN','F.I.Sh.','required autocomplete="name"')}${field('pJ','JShShIR (pasportdagi 14 raqam)','required inputmode="numeric" maxlength="14"')}${field('pP','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67"')}${field('pA','Manzil: MFY, koʻcha, uy raqami','required')}${errBox}<button class="pri">Ariza yuborish</button></form><button class="lnk" data-av="login">← Kirishga qaytish</button></div>`;
+  if(av==='apply'){const back=`<button class="lnk" data-av="login">← Kirishga qaytish</button>`,st=`<div class="steps">${['Maʼlumotlar','SMS-kod','PIN-kod'].map((x,i)=>`<span class="${(rgs?.step||1)>i?'on':''}">${i+1}. ${x}</span>`).join('')}</div>`;
+    if(!rgs||rgs.step===1)return `<div class="auth panel"><h2>Roʻyxatdan oʻtish</h2>${st}<p class="mut">Hayvon boqadigan xonadon egasi uchun. Bitta xonadonga bitta hisob ochiladi.</p><form id="apf">${field('pN','Familiya, ism, otasining ismi','required autocomplete="name"')}${field('pJ','JShShIR (pasportdagi 14 raqam)','required inputmode="numeric" maxlength="14"')}${field('pP','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67" autocomplete="tel"')}<label>Tuman<select id="pT">${TUMAN.map(t=>`<option>${t}</option>`).join('')}</select></label>${field('pA','MFY, koʻcha, uy raqami','required')}<label><span><input type="checkbox" id="pOk" required style="width:auto;min-height:0"> Shaxsiy maʼlumotlarimni chorva reyestrini yuritish uchun ishlatishga roziman</span></label>${errBox}<button class="pri">Davom etish</button></form>${back}</div>`;
+    if(rgs.step===2)return `<div class="auth panel"><h2>Telefonni tasdiqlang</h2>${st}<p class="mut">${fmtPh(rgs.f.phone)} raqamiga 4 xonali kod yuborildi.</p><div class="sms">Namuna rejimi: SMS haqiqatda yuborilmaydi. Kod: <b>${rgs.code}</b></div><form id="rg2">${field('rCode','SMS-kod','required inputmode="numeric" maxlength="4" autocomplete="one-time-code"')}${errBox}<button class="pri">Tasdiqlash</button></form>${back}</div>`;
+    return `<div class="auth panel"><h2>PIN-kod oʻrnating</h2>${st}<p class="mut">Keyingi safar telefon raqam va shu PIN-kod bilan kirasiz. Uni hech kimga aytmang.</p><form id="rg3">${field('rPin','PIN-kod (4 raqam)','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${field('rPin2','PIN-kodni takrorlang','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${errBox}<button class="pri">Roʻyxatdan oʻtishni yakunlash</button></form></div>`}
+  if(av==='sreg')return `<div class="auth panel"><h2>Xodim sifatida roʻyxatdan oʻtish</h2><p class="mut">Ariza viloyat veterinariya boshqarmasiga tushadi. Tasdiqlangandan keyin shu login va parol bilan kirasiz.</p><form id="srf">${field('xN','F.I.Sh.','required autocomplete="name"')}<div class="two"><label>Lavozim<select id="xR"><option value="vet">Tuman veterinari</option><option value="qushxona">Qushxona veterinari</option></select></label><label>Tuman<select id="xT">${TUMAN.map(t=>`<option>${t}</option>`).join('')}</select></label></div>${field('xP','Qushxona nomi (qushxona veterinari uchun)','')}${field('xPh','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67"')}<div class="two">${field('xL','Login','required autocomplete="username"')}${field('xW','Parol (kamida 6 belgi)','required type="password" minlength="6" autocomplete="new-password"')}</div>${errBox}<button class="pri">Ariza yuborish</button></form><button class="lnk" data-av="login">← Kirishga qaytish</button></div>`;
   return `<div class="auth panel"><h2>Ariza holati</h2><form id="stf">${field('tP','Arizada koʻrsatilgan telefon raqam','required inputmode="tel" placeholder="90 123 45 67"')}<button class="pri">Tekshirish</button></form><div id="tOut" style="margin-top:12px"></div><button class="lnk" data-av="login">← Kirishga qaytish</button></div>`;
 }
 function bindAuth(){
   document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{lt=b.dataset.lt;render()});
-  document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{av=b.dataset.av;act=null;applied=null;render()});
-  $('#lf')&&($('#lf').onsubmit=e=>{e.preventDefault();const h=S.households.find(x=>x.phone===ph($('#lP').value));
-    if(!h)return aErr('Bu telefon raqam bilan hisob topilmadi. Hisobingiz boʻlmasa, ariza bering.');
+  document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{av=b.dataset.av;act=null;applied=null;rgs=null;render()});
+  $('#lf')&&($('#lf').onsubmit=e=>{e.preventDefault();const p0=ph($('#lP').value),h=S.households.find(x=>x.phone===p0);
+    if(!h){const a=S.apps.filter(x=>x.phone===p0&&x.pin&&x.status!=='approved').pop();
+      if(a){if(a.pin!==fnv($('#lPin').value))return aErr('PIN-kod notoʻgʻri.');return login({type:'app',id:a.id})}
+      return aErr('Bu telefon raqam roʻyxatdan oʻtmagan. “Roʻyxatdan oʻtish” ni bosing.')}
     if(!h.active)return aErr('Hisobingiz hali ilovada faollashtirilmagan. “Birinchi marta kiryapman” ni bosing.');
     if(h.pin!==fnv($('#lPin').value))return aErr('PIN-kod notoʻgʻri.');
     login({type:'owner',acc:h.acc})});
   $('#sfL')&&($('#sfL').onsubmit=e=>{e.preventDefault();const u=S.staff.find(x=>x.login===$('#sL').value.trim().toLowerCase());
     if(!u||u.pass!==fnv($('#sW').value))return aErr('Login yoki parol notoʻgʻri.');
+    if(u.pending)return aErr('Arizangiz hali viloyat tomonidan tasdiqlanmagan.');
     if(u.off)return aErr('Hisobingiz bloklangan. Viloyat boshqarmasiga murojaat qiling.');
     login({type:'staff',login:u.login})});
   $('#a1')&&($('#a1').onsubmit=e=>{e.preventDefault();const h=hh($('#aAcc').value.trim().toUpperCase());
@@ -428,10 +454,22 @@ function bindAuth(){
     if(!/^\d{4}$/.test(p))return aErr('PIN-kod 4 ta raqam boʻlsin.');if(p!==$('#aPin2').value)return aErr('PIN-kodlar mos emas.');
     if(/^(\d)\1{3}$|^(1234|4321|0000)$/.test(p))return aErr('Juda oson PIN-kod. Boshqasini tanlang.');
     const h=hh(act.acc);const first=!h.active;h.pin=fnv(p);h.active=true;log('Egasi: '+h.acc,first?'Ilova faollashtirildi':'PIN-kod tiklandi','',h.acc+', SMS-kod bilan tasdiqlandi');save();login({type:'owner',acc:h.acc})});
-  $('#apf')&&($('#apf').onsubmit=e=>{e.preventDefault();const f={name:$('#pN').value.trim(),jsh:$('#pJ').value.replace(/\D/g,''),phone:ph($('#pP').value),addr:$('#pA').value.trim()};
-    const er=dupErr(f);if(er)return aErr(er.startsWith('Bu ')?'Siz uchun hisob allaqachon ochilgan. “Birinchi marta kiryapman” orqali kiring.':er);
-    if(S.apps.some(a=>a.status==='new'&&(a.jsh===f.jsh||a.phone===f.phone)))return aErr('Sizning arizangiz allaqachon koʻrib chiqilmoqda.');
-    S.seq.app++;S.apps.push({id:S.seq.app,...f,status:'new',t:Date.now()});log('Fuqaro','Hisob ochish uchun ariza','',f.name+', '+f.addr);applied='A-'+pad(S.seq.app,5);rerender()});
+  $('#apf')&&($('#apf').onsubmit=e=>{e.preventDefault();const f={name:$('#pN').value.trim().replace(/\s+/g,' '),jsh:$('#pJ').value.replace(/\D/g,''),phone:ph($('#pP').value),addr:$('#pT').value+', '+$('#pA').value.trim()};
+    if(f.name.split(' ').length<2)return aErr('Familiya va ismni toʻliq yozing.');
+    const er=dupErr(f);if(er)return aErr(er.startsWith('Bu ')?'Bu maʼlumotlar bilan hisob allaqachon bor. Kirish sahifasidan kiring yoki PIN-kodni tiklang.':er);
+    if(S.apps.some(a=>a.status==='new'&&(a.jsh===f.jsh||a.phone===f.phone)))return aErr('Bu telefon yoki JShShIR bilan ariza allaqachon bor. Telefon va PIN-kod bilan kiring.');
+    rgs={step:2,f,code:String(1000+Math.floor(Math.random()*9000)),tries:0};render()});
+  $('#rg2')&&($('#rg2').onsubmit=e=>{e.preventDefault();if($('#rCode').value.trim()!==rgs.code){rgs.tries++;if(rgs.tries>=3){rgs=null;render();toast('Kod 3 marta notoʻgʻri kiritildi. Qaytadan boshlang.');return}return aErr('Kod notoʻgʻri. Qolgan urinish: '+(3-rgs.tries))}rgs.step=3;render()});
+  $('#rg3')&&($('#rg3').onsubmit=e=>{e.preventDefault();const p=$('#rPin').value;
+    if(!/^\d{4}$/.test(p))return aErr('PIN-kod 4 ta raqam boʻlsin.');if(p!==$('#rPin2').value)return aErr('PIN-kodlar mos emas.');
+    if(/^(\d)\1{3}$|^(1234|4321|0000)$/.test(p))return aErr('Juda oson PIN-kod. Boshqasini tanlang.');
+    S.seq.app++;const a={id:S.seq.app,...rgs.f,pin:fnv(p),status:'new',t:Date.now()};S.apps.push(a);log('Fuqaro','Roʻyxatdan oʻtdi (ariza A-'+pad(a.id,5)+')','',a.name+', '+a.addr+', telefon SMS bilan tasdiqlangan');rgs=null;save();login({type:'app',id:a.id})});
+  $('#srf')&&($('#srf').onsubmit=e=>{e.preventDefault();const l=$('#xL').value.trim().toLowerCase(),r=$('#xR').value;
+    if(!/^[a-z0-9_.]{3,}$/.test(l))return aErr('Login kamida 3 belgi: lotin harflari, raqam, nuqta yoki _');
+    if(S.staff.some(u=>u.login===l))return aErr('Bu login band.');
+    if(r==='qushxona'&&!$('#xP').value.trim())return aErr('Qushxona nomini yozing.');
+    S.staff.push({login:l,name:$('#xN').value.trim(),role:r,place:r==='qushxona'?$('#xP').value.trim():'',district:$('#xT').value,phone:ph($('#xPh').value),pass:fnv($('#xW').value),off:true,pending:true});
+    log('Fuqaro','Xodim arizasi',''," "+$('#xN').value.trim()+' — '+RN[r]);save();av='login';render();toast('Ariza yuborildi. Viloyat tasdiqlagach kira olasiz.')});
   $('#stf')&&($('#stf').onsubmit=e=>{e.preventDefault();const p=ph($('#tP').value),a=S.apps.filter(x=>x.phone===p).pop(),o=$('#tOut');
     o.innerHTML=!a?'<div class="hint wait">Bu raqam bilan ariza topilmadi.</div>':a.status==='new'?'<div class="hint wait">Ariza koʻrib chiqilmoqda. Veterinar siz bilan bogʻlanadi.</div>':a.status==='rejected'?'<div class="hint bad">Ariza rad etilgan. Tuman veterinariya boʻlimiga murojaat qiling.</div>':`<div class="hint ok">Hisob ochildi: <b>${esc(a.acc)}</b>. Endi “Birinchi marta kiryapman” orqali ilovani faollashtiring.</div>`});
 }
@@ -443,13 +481,14 @@ function render(){
   expire();
   if(sess&&sess.type==='owner'&&!hh(sess.acc))sess=null;
   if(sess&&sess.type==='staff'&&(!stf()||stf().off))sess=null;
-  role=!sess?'':sess.type==='owner'?'egasi':stf().role;me=sess?.type==='owner'?sess.acc:null;
+  if(sess&&sess.type==='app'){const a=myApp();if(!a)sess=null;else if(a.status==='approved'&&hh(a.acc)){sess={type:'owner',acc:a.acc};try{sessionStorage.setItem(SKEY,JSON.stringify(sess))}catch(e){}}}
+  role=!sess?'':sess.type==='owner'?'egasi':sess.type==='app'?'app':stf().role;me=sess?.type==='owner'?sess.acc:null;
   const ub=$('#ub');
-  ub.innerHTML=!sess?'':`<div class="who"><b>${esc(sess.type==='owner'?hh(me).name:stf().name)}</b>${esc(sess.type==='owner'?me:RN[role]+(stf().place?' · '+stf().place:''))}</div><button class="sm" id="out">Chiqish</button>`;
+  ub.innerHTML=!sess?'':`<div class="who"><b>${esc(sess.type==='owner'?hh(me).name:sess.type==='app'?myApp().name:stf().name)}</b>${esc(sess.type==='owner'?me:sess.type==='app'?'Ariza A-'+pad(myApp().id,5):RN[role]+(stf().place?' · '+stf().place:''))}</div><button class="sm" id="out">Chiqish</button>`;
   if(sess)$('#out').onclick=logout;
-  const v=!sess?vAuth():{egasi:vOwner,vet:vVet,qushxona:vQ,viloyat:vReg}[role]();
+  const v=!sess?vAuth():{egasi:vOwner,app:vApp,vet:vVet,qushxona:vQ,viloyat:vReg}[role]();
   $('#view').innerHTML=(sess?'':instHtml())+v+`<div class="foot"><span class="mut">Namuna maʼlumotlar bilan prototip. Maʼlumotlar faqat shu brauzerda saqlanadi.</span><button class="sm" id="reset">Namunani qayta tiklash</button></div>`;
-  if(!sess)bindAuth();else ({egasi:bindOwner,vet:bindVet,qushxona:bindQ,viloyat:bindReg})[role]();
+  if(!sess)bindAuth();else ({egasi:bindOwner,app:bindApp,vet:bindVet,qushxona:bindQ,viloyat:bindReg})[role]();
   $('#reset').onclick=()=>modal(`<h2>Qayta tiklash</h2><p>Barcha kiritilgan maʼlumotlar oʻchib, namuna holatiga qaytadi.</p><div style="display:flex;gap:8px;justify-content:end"><button data-close>Bekor</button><button class="pri" id="rsY">Tiklash</button></div>`,d=>d.querySelector('#rsY').onclick=()=>{seed();sess=null;qTag='';d.close();render();toast('Namuna tiklandi')});
 }
 /* ---------- telefonga o'rnatish (PWA) ---------- */
