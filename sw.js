@@ -1,6 +1,6 @@
 // Chorva raqamli reyestri — oflayn ishlash uchun service worker.
 // Ilova fayllari keshda saqlanadi; internet bo'lsa har doim yangi versiya olinadi.
-const CACHE = 'chorva-v7';
+const CACHE = 'chorva-v8';
 const CORE = ['./', './index.html', './manifest.webmanifest', './maxfiylik.html', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
