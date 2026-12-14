@@ -125,6 +125,7 @@ body.hasnav .toast{bottom:92px}
 .menu>button.dan b{color:var(--red)}
 .lockv{text-align:center}.lockv form{text-align:start}.lk{font-size:40px;line-height:1}
 body.hid main{filter:blur(14px)}
+.vax{display:grid;gap:4px}.vrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:13px;padding:6px 10px;border-radius:8px;background:var(--okbg);color:var(--ok)}.vrow b{font-weight:600}.vrow.wait{background:var(--ambbg);color:var(--amb)}.vrow.bad{background:var(--redbg);color:var(--red)}
 body.hasnav .top p{display:none}body.hasnav header{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:14px}body.hasnav h1{font-size:20px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style>
@@ -162,6 +163,22 @@ const ph=v=>String(v).replace(/\D/g,'').slice(-9);
 const TR_TTL=72*36e5;
 const mask=n=>String(n||'').split(/\s+/).map((w,i)=>i?w.charAt(0)+'.':w).join(' ');
 const hoOk=a=>a.handover&&a.handover.exp>Date.now();
+/* emlash: namuna jadval (haqiqiy jadvalni veterinariya boshqarmasi belgilaydi) */
+const VAX=[{d:'Kuydirgi (Sibir yarasi)',sp:['Qoramol','Qoʻy','Echki','Ot','Tuya'],m:12},{d:'Oqsil (yashur)',sp:['Qoramol','Qoʻy','Echki','Tuya'],m:6},{d:'Brutsellyoz',sp:['Qoramol','Qoʻy','Echki'],m:12},{d:'Emkar (qora son)',sp:['Qoramol','Qoʻy'],m:12},{d:'Qoʻy chechagi',sp:['Qoʻy','Echki'],m:12},{d:'Qutirish',sp:['Qoramol','Ot','Tuya'],m:12},{d:'Ot grippi',sp:['Ot'],m:6}];
+const isoD=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1,2)+'-'+pad(d.getDate(),2)};
+const addM=(iso,m)=>{const d=new Date(iso+'T12:00');d.setMonth(d.getMonth()+m);return isoD(d)};
+const fmtD=iso=>iso?iso.split('-').reverse().join('.'):'—';
+const daysTo=iso=>Math.round((new Date(iso+'T12:00')-new Date(isoD(Date.now())+'T12:00'))/864e5);
+/* har bir kasallik boʻyicha oxirgi emlash */
+const vaxLast=a=>{const m=new Map();(a.vax||[]).forEach(v=>{const p=m.get(v.d);if(!p||p.date<=v.date)m.set(v.d,v)});return [...m.values()].sort((x,y)=>x.next<y.next?-1:1)};
+const vaxDue=a=>vaxLast(a).filter(v=>v.next&&daysTo(v.next)<=30);
+const vaxCls=v=>!v.next?'ok':daysTo(v.next)<0?'bad':daysTo(v.next)<=30?'wait':'ok';
+const vaxTxt=v=>!v.next?'':daysTo(v.next)<0?'muddati '+(-daysTo(v.next))+' kun oʻtdi':daysTo(v.next)===0?'bugun':daysTo(v.next)<=30?daysTo(v.next)+' kundan keyin':'';
+function vaxBlock(a){const L=vaxLast(a);if(!L.length)return '<div class="vax"><span class="mut">Emlash haqida maʼlumot yoʻq</span></div>';
+  return '<div class="vax">'+L.map(v=>`<div class="vrow ${vaxCls(v)}"><span><b>${esc(v.d)}</b> · ${fmtD(v.date)}</span><span>keyingisi ${fmtD(v.next)}${vaxTxt(v)?' · <b>'+vaxTxt(v)+'</b>':''}</span></div>`).join('')+'</div>'}
+function vaxDlg(tag){const a=an(tag),L=(a.vax||[]).slice().sort((x,y)=>x.date<y.date?1:-1);
+  modal(`<h2>Emlash tarixi</h2><p class="mut" style="margin:0"><b class="mono">${esc(a.tag)}</b> · ${desc(a)}</p>${vaxBlock(a)}${L.length?'<div class="list">'+L.map(v=>`<div class="item" style="display:block"><b>${esc(v.d)}</b> · ${fmtD(v.date)}<div class="mut">${esc(v.ser||'—')} · ${esc(v.by)} · keyingisi ${fmtD(v.next)}</div></div>`).join('')+'</div>':''}<p class="mut" style="margin:0">Emlashni faqat veterinar yozadi. Muddat yaqinlashsa, tuman veterinariga murojaat qiling.</p><div style="display:flex;justify-content:end"><button class="pri" data-close>Yopish</button></div>`)}
+function vaccinate(tag,d,date,next,ser,actor,t){const a=an(tag);a.vax=a.vax||[];a.vax.push({d,date,next,ser,by:actor,t:t||Date.now()});log(actor,'Emlandi',tag,`${d}, ${fmtD(date)}${ser?', '+ser:''}; keyingisi ${fmtD(next)}`,t)}
 function expire(){let ch=false;S.transfers.forEach(t=>{if(t.status==='pending'&&t.t+TR_TTL<Date.now()){t.status='expired';const a=an(t.tag);if(a.status==='transfer')a.status='active';log('Tizim','Oʻtkazma muddati oʻtdi (72 soat)',t.tag,`${t.from} → ${t.to}, hayvon egasida qoldi`);ch=true}});if(ch)save()}
 const fmtPh=p=>p?`+998 ${p.slice(0,2)} ${p.slice(2,5)} ${p.slice(5,7)} ${p.slice(7)}`:'—';
 let S, sess=null, role='', me=null;
@@ -169,10 +186,10 @@ function seed(){
   const now=Date.now(),d=864e5;
   S={seq:{tag:0,acc:0,tr:0,app:0},households:[],animals:[],transfers:[],log:[],apps:[],taxRate:12,
     staff:[{login:'vet',name:'Rahimov Sardor',role:'vet',pass:fnv('vet123')},{login:'qushxona',name:'Aliyev Jasur',role:'qushxona',place:'2-son qushxona',pass:fnv('qush123')},{login:'viloyat',name:'Nazarov Botir',role:'viloyat',pass:fnv('admin123')}]};
-  const h=[['Karimov Aziz','Bogʻbon MFY, 10-xonadon','901111101','31204851230011'],['Toshmatova Dilnoza','Bogʻbon MFY, 14-xonadon','901111102','41507882340027'],['Yoʻldoshev Bekzod','Navroʻz MFY, 3-xonadon','901111103','30911793450034']];
+  const h=[['Karimov Aziz','Xonqa tumani, Bogʻbon MFY, 10-uy','901111101','31204851230011'],['Toshmatova Dilnoza','Xonqa tumani, Bogʻbon MFY, 14-uy','901111102','41507882340027'],['Yoʻldoshev Bekzod','Xonqa tumani, Navroʻz MFY, 3-uy','901111103','30911793450034']];
   h.forEach(([name,addr,phone,jsh])=>openAcc({name,addr,phone,jsh},'Veterinar: Rahimov Sardor',now-40*d));
   S.households[0].pin=fnv('1111');S.households[0].active=true;
-  S.seq.app++;S.apps.push({id:S.seq.app,name:'Ergashev Olim',jsh:'32005901230045',phone:'901111104',addr:'Navroʻz MFY, 8-xonadon',status:'new',t:now-2*d});
+  S.seq.app++;S.apps.push({id:S.seq.app,name:'Ergashev Olim',jsh:'32005901230045',phone:'901111104',addr:'Xonqa tumani, Navroʻz MFY, 8-uy',status:'new',t:now-2*d});
   const A=S.households.map(x=>x.acc);
   reg(A[0],{sp:'Qoramol',sex:'Urgʻochi',breed:'Golshtin',color:'Qora-ola',born:'2023-04-12',marks:'Peshonasida oq yulduz'},'Veterinar: Rahimov S.',now-39*d);
   reg(A[0],{sp:'Qoramol',sex:'Erkak',breed:'Mahalliy',color:'Qizgʻish',born:'2025-02-03',marks:'Chap qulogʻi kesik'},'Veterinar: Rahimov S.',now-39*d);
@@ -181,6 +198,9 @@ function seed(){
   reg(A[2],{sp:'Echki',sex:'Urgʻochi',breed:'Angor',color:'Oq',born:'2024-01-15',marks:''},'Veterinar: Rahimov S.',now-36*d);
   reg(A[2],{sp:'Ot',sex:'Erkak',breed:'Qorabayir',color:'Toʻriq',born:'2019-05-05',marks:'Oyogʻida oq paypoq'},'Veterinar: Rahimov S.',now-36*d);
   const t=send(S.animals[2].tag,A[0],A[2],'sotuv',3200000,now-20*d);accept(t,now-19*d);
+  const V=(i,dz,ago,m)=>{const dt=isoD(now-ago*d);vaccinate(S.animals[i].tag,dz,dt,addM(dt,m),'Seriya 24-'+(310+i),'Veterinar: Rahimov S.',now-ago*d)};
+  V(0,'Kuydirgi (Sibir yarasi)',200,12);V(0,'Oqsil (yashur)',170,6);V(1,'Oqsil (yashur)',200,6);V(1,'Kuydirgi (Sibir yarasi)',90,12);
+  V(2,'Qoʻy chechagi',60,12);V(3,'Oqsil (yashur)',120,6);V(3,'Brutsellyoz',300,12);V(4,'Qoʻy chechagi',40,12);V(5,'Ot grippi',150,6);
   save();
 }
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}if(!S||!S.households)seed()}
@@ -233,13 +253,14 @@ const svgI=k=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" strok
 function animalCard(a){return `<div class="an">${tagSvg(a.tag)}
      <div class="hd">${photo(a)}<div><div>${desc(a)}</div><div class="mut">Tugʻilgan: ${esc(a.born||'—')}</div>${stBadge(a.status)}</div></div>
      ${a.marks?`<div class="mut">Belgilari: ${esc(a.marks)}</div>`:''}
+     ${vaxBlock(a)}
      <div class="acts">${a.status==='active'?`<button class="sm pri" data-send="${esc(a.tag)}">Joʻnatish</button>`:''}
       <button class="sm" data-photo="${esc(a.tag)}">${a.photo?'Rasmni yangilash':'Rasm qoʻshish'}</button>
       ${a.status==='active'?`<button class="sm" data-rep="${esc(a.tag)}">Xabar berish</button>`:''}
       ${a.status==='active'&&!hoOk(a)?`<button class="sm" data-ho="${esc(a.tag)}">Qushxonaga topshirish</button>`:''}
       ${a.status==='active'&&hoOk(a)?`<div class="sms" style="width:100%">Qushxonaga topshirish kodi: <b>${esc(a.handover.code)}</b><br>${esc(a.handover.place)} · ${fmtT(a.handover.exp)} gacha. Kodni faqat qushxona veterinariga ayting. <button class="sm" data-hoc="${esc(a.tag)}">Bekor qilish</button></div>`:''}
       ${a.status==='stolen'?`<button class="sm" data-found="${esc(a.tag)}">Topildi</button>`:''}
-      <button class="sm" data-qr="${esc(a.tag)}">QR-kod</button></div></div>`}
+      <button class="sm" data-qr="${esc(a.tag)}">QR-kod</button><button class="sm" data-vax="${esc(a.tag)}">Emlash tarixi</button></div></div>`}
 const TRS={accepted:['Qabul qilindi','ok'],rejected:['Rad etildi','bad'],cancelled:['Bekor qilindi','off'],expired:['Muddati oʻtdi','off'],pending:['Kutilmoqda','wait']};
 function vOwner(){
   const h=hh(me);
@@ -252,6 +273,7 @@ function vOwner(){
     body=`<div class="acc"><div class="mut" style="color:#c9c1b1">Xonadon hisob raqami</div><div class="no">${esc(h.acc)}</div>
     <div class="row"><span>${esc(h.name)}</span><span>${esc(h.addr)}</span></div>
     <div class="row"><span>Hisobdagi hayvonlar: <b>${mine.length}</b></span><button class="sm" id="accCp" style="background:transparent;color:#f6f1e6;border-color:#5a5246">Raqamni nusxalash</button></div></div>
+    ${(()=>{const due=mine.filter(a=>vaxDue(a).length);if(!due.length)return '';const over=due.filter(a=>vaxDue(a).some(v=>daysTo(v.next)<0)).length;return `<div class="notice" style="cursor:default"><b>Emlash: ${due.length} ta hayvonning muddati ${over?'oʻtgan yoki yaqin':'yaqinlashdi'}</b><span>${due.map(a=>esc(a.tag)+' — '+vaxDue(a).map(v=>esc(v.d.split(' (')[0])+' '+fmtD(v.next)).join(', ')).join('<br>')}<br>Tuman veterinariga murojaat qiling.</span></div>`})()}
     ${inc.length?`<button class="notice" data-otab="tr"><b>${inc.length} ta kiruvchi oʻtkazma</b><span>Koʻrib chiqish uchun bosing →</span></button>`:''}
     <div class="panel"><h2>Mening hayvonlarim</h2>${mine.length?`<div class="animals">${mine.map(animalCard).join('')}</div>`:`<div class="empty">Hisobingizda hayvon yoʻq. Hayvonni roʻyxatga olish uchun tuman veterinariga murojaat qiling.</div>`}</div>`;
   }else if(otab==='tr'){
@@ -295,6 +317,7 @@ function bindOwner(){
   document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{const g=grpOf(b.dataset.acc);g.forEach(t=>accept(t));rerender();toast(g.length>1?g.length+' ta hayvon hisobingizga qoʻshildi':'Hayvon hisobingizga qoʻshildi')});
   document.querySelectorAll('[data-rej],[data-can]').forEach(b=>b.onclick=()=>{grpOf(b.dataset.rej||b.dataset.can).forEach(t=>{t.status=b.dataset.rej?'rejected':'cancelled';an(t.tag).status='active';log('Egasi: '+me,b.dataset.rej?'Oʻtkazma rad etildi':'Oʻtkazma bekor qilindi',t.tag,`${t.from} → ${t.to}`)});rerender()});
   document.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>qrDlg(b.dataset.qr));
+  document.querySelectorAll('[data-vax]').forEach(b=>b.onclick=()=>vaxDlg(b.dataset.vax));
   document.querySelectorAll('[data-otab]').forEach(b=>b.onclick=()=>{setTab(b.dataset.otab);render();window.scrollTo(0,0)});
   $('#accCp')&&($('#accCp').onclick=async()=>{try{await navigator.clipboard.writeText(me);toast('Hisob raqami nusxalandi')}catch(e){toast(me)}});
   $('#pinCh')&&($('#pinCh').onclick=pinDlg);$('#phCh')&&($('#phCh').onclick=phoneDlg);
@@ -374,6 +397,13 @@ function vVet(){
    <div class="panel"><h2>Hisob ochish uchun arizalar</h2>${apps.length?`<div class="list">${apps.map(a=>`<div class="item"><div><b>${esc(a.name)}</b><div class="mut">${esc(a.addr)} · ${fmtPh(a.phone)} · JShShIR ${esc(a.jsh)}</div><div class="mut">${fmtT(a.t)}</div></div><div style="display:flex;gap:6px"><button class="sm pri" data-appok="${a.id}">Tekshirdim, hisob ochish</button><button class="sm" data-appno="${a.id}">Rad etish</button></div></div>`).join('')}</div><p class="mut">Hisob ochishdan oldin xonadonga borib, egasining shaxsini va hayvonlarni koʻring.</p>`:`<div class="empty">Yangi ariza yoʻq.</div>`}</div>
    ${phr.length?`<div class="panel"><h2>Telefon oʻzgartirish soʻrovlari</h2><div class="list">${phr.map(h=>`<div class="item"><div><b>${esc(h.name)}</b> · <span class="mono">${esc(h.acc)}</span><div class="mut">${fmtPh(h.phone)} → <b>${fmtPh(h.phoneReq.phone)}</b> · ${esc(h.phoneReq.why)}</div></div><div style="display:flex;gap:6px"><button class="sm pri" data-phok="${esc(h.acc)}">Shaxs tekshirildi, oʻzgartirish</button><button class="sm" data-phno="${esc(h.acc)}">Rad etish</button></div></div>`).join('')}</div><p class="mut">Oʻzgartirishdan oldin egasining pasportini koʻring. Telefon oʻgʻirlangan boʻlsa, eski PIN-kod ham bekor qilinadi.</p></div>`:''}
    ${clr.length?`<div class="panel"><h2>Hisobni yopish soʻrovlari</h2><div class="list">${clr.map(h=>`<div class="item"><div><b>${esc(h.name)}</b> · <span class="mono">${esc(h.acc)}</span><div class="mut">${fmtT(h.closeReq.t)} · ${fmtPh(h.phone)}</div></div><button class="sm pri" data-clok="${esc(h.acc)}">Hisobni yopish</button></div>`).join('')}</div><p class="mut">Hisob yopilgach egasi ilovaga kira olmaydi, tarix saqlanadi.</p></div>`:''}
+   <div class="panel"><h2>Emlash</h2><form id="vxf"><label>Xonadon<select id="vxAcc">${hhOpts()}</select></label><div id="vxList"></div>
+     <label>Kasallik<select id="vxD"></select></label>
+     <div class="two"><label>Emlash sanasi<input id="vxDate" type="date" required value="${isoD(Date.now())}" max="${isoD(Date.now())}"></label><label>Keyingi emlash<input id="vxNext" type="date" required></label></div>
+     <label>Vaksina nomi va seriyasi<input id="vxSer" required placeholder="Masalan: Oqsil vaksinasi, seriya 24-315"></label>
+     <div id="vxHint" class="hint bad" hidden></div><button class="pri">Emlashni yozish</button></form>
+     <p class="mut">Namuna jadval: muddatlarni viloyat veterinariya boshqarmasi belgilaydi.</p></div>
+   ${(()=>{const due=S.animals.filter(a=>['active','transfer'].includes(a.status)&&vaxDue(a).length);return `<div class="panel"><h2>Emlash muddati yaqin yoki oʻtgan</h2>${due.length?'<div class="list">'+due.map(a=>`<div class="item"><div><b class="mono">${esc(a.tag)}</b> · ${esc(a.sp)} · ${esc(hh(a.owner).name)}<div class="mut">${vaxDue(a).map(v=>`<span class="st ${vaxCls(v)}">${esc(v.d)} — ${fmtD(v.next)}</span>`).join(' ')}</div></div><button class="sm" data-vxgo="${esc(a.owner)}">Emlash</button></div>`).join('')+'</div>':'<div class="empty">Hozircha yoʻq.</div>'}</div>`})()}
    <div class="panel"><h2>Kutilayotgan soʻrovlar</h2>${reqs.length?`<div class="list">${reqs.map(a=>`<div class="item"><div style="display:flex;gap:12px;align-items:center">${photo(a)}<div><b class="mono">${esc(a.tag)}</b> ${stBadge(a.status)}<div>${desc(a)}</div><div class="mut">${esc(hh(a.owner).name)} · ${esc(a.owner)}${a.note?' · '+esc(a.note):''}</div></div></div>
      ${a.status==='death_req'?`<button class="sm pri" data-dead="${esc(a.tag)}">Hisobdan chiqarish</button>`:`<button class="sm pri" data-retag="${esc(a.tag)}">Sirgʻani almashtirish</button>`}</div>`).join('')}</div>`:`<div class="empty">Soʻrov yoʻq.</div>`}</div>
    <div class="panel"><h2>Hayvonni roʻyxatga olish</h2>
@@ -387,13 +417,14 @@ function vVet(){
      <button class="pri">Keyingi tartib raqamli sirgʻani berish</button></form>
     <p class="mut">Keyingi sirgʻa: <b class="mono">${tagNo(S.seq.tag+1)}</b>. Raqamlar ketma-ket beriladi, qayta ishlatilmaydi.</p></div>
   </div><div>
-   <div class="panel"><h2>Xonadon hisob raqamini ochish</h2><p class="mut" style="margin-top:0">Ariza boʻlmasa, shu yerda bevosita oching.</p><form id="hf"><label>Uy egasi (F.I.Sh.)<input id="hN" required></label><div class="two"><label>JShShIR (14 raqam)<input id="hJ" required inputmode="numeric" pattern="\\d{14}" maxlength="14"></label><label>Telefon<input id="hP" required inputmode="tel" placeholder="90 123 45 67"></label></div><label>Manzil (MFY, xonadon raqami)<input id="hA" required></label><div id="hHint" class="hint bad" hidden></div><button class="pri">Hisob raqam ochish</button></form></div>
+   <div class="panel"><h2>Xonadon hisob raqamini ochish</h2><p class="mut" style="margin-top:0">Ariza boʻlmasa, shu yerda bevosita oching.</p><form id="hf"><label>Uy egasi (F.I.Sh.)<input id="hN" required></label><div class="two"><label>JShShIR (14 raqam)<input id="hJ" required inputmode="numeric" pattern="\\d{14}" maxlength="14"></label><label>Telefon<input id="hP" required inputmode="tel" placeholder="90 123 45 67"></label></div><div class="two"><label>Tuman (shahar)<select id="hT">${tumOpts()}</select></label><label>Mahalla (MFY)<input id="hM" required list="hML" autocomplete="off"><datalist id="hML"></datalist></label></div><label>Koʻcha va uy raqami<input id="hA" required></label><div id="hHint" class="hint bad" hidden></div><button class="pri">Hisob raqam ochish</button></form></div>
    <div class="panel"><h3>Xonadonlar</h3><div class="list">${S.households.map(h=>`<div><b class="mono">${esc(h.acc)}</b> · ${esc(h.name)} ${h.active?'<span class="st ok">Ilovaga kirgan</span>':'<span class="st off">Ilova faollashtirilmagan</span>'}<div class="mut">${esc(h.addr)} · ${fmtPh(h.phone)} ·${S.animals.filter(a=>a.owner===h.acc&&!['dead','slaughtered','replaced'].includes(a.status)).length} bosh</div></div>`).join('')}</div></div>
   </div></div>`;
 }
 function bindVet(){
   const or=$('#rOr'),ml=$('#mL');or.onchange=()=>ml.hidden=or.value!=='born';
-  $('#hf').onsubmit=e=>{e.preventDefault();const f={name:$('#hN').value.trim(),jsh:$('#hJ').value.replace(/\D/g,''),phone:ph($('#hP').value),addr:$('#hA').value.trim()},er=dupErr(f);
+  $('#hT').onchange=()=>{$('#hML').innerHTML=mfyOpts($('#hT').value)};$('#hML').innerHTML=mfyOpts($('#hT').value);
+  $('#hf').onsubmit=e=>{e.preventDefault();const f={name:$('#hN').value.trim(),jsh:$('#hJ').value.replace(/\D/g,''),phone:ph($('#hP').value),addr:$('#hT').value+', '+$('#hM').value.trim()+', '+$('#hA').value.trim()},er=dupErr(f);
     if(er){const h=$('#hHint');h.hidden=false;h.textContent=er;return}
     const acc=openAcc(f,who());rerender();toast('Ochildi: '+acc+'. Egasiga SMS yuborildi')};
   document.querySelectorAll('[data-appok]').forEach(b=>b.onclick=()=>{const a=S.apps.find(x=>x.id==b.dataset.appok),er=dupErr(a);
@@ -406,6 +437,19 @@ function bindVet(){
   document.querySelectorAll('[data-clok]').forEach(b=>b.onclick=()=>{const h=hh(b.dataset.clok);if(S.animals.some(a=>a.owner===h.acc&&['active','transfer','stolen'].includes(a.status))){toast('Hisobda hali hayvon bor');return}h.closed=true;h.active=false;delete h.pin;h.sv=(h.sv||0)+1;delete h.closeReq;log(who(),'Hisob yopildi','',h.acc+', egasi soʻrovi bilan');rerender();toast('Hisob yopildi')});
   document.querySelectorAll('[data-phok]').forEach(b=>b.onclick=()=>{const h=hh(b.dataset.phok),r=h.phoneReq,old=h.phone;h.phone=r.phone;if(/oʻgʻirlandi/.test(r.why)){h.active=false;delete h.pin}delete h.phoneReq;log(who(),'Telefon raqam oʻzgartirildi','',`${h.acc}: ${fmtPh(old)} → ${fmtPh(h.phone)}${h.active?'':', PIN bekor qilindi'}`);rerender();toast('Telefon oʻzgartirildi')});
   document.querySelectorAll('[data-phno]').forEach(b=>b.onclick=()=>{const h=hh(b.dataset.phno);h.phoneRej='veterinar shaxsni tasdiqlamadi';log(who(),'Telefon oʻzgartirish rad etildi','',h.acc);delete h.phoneReq;rerender()});
+  const vxAcc=$('#vxAcc'),vxD=$('#vxD'),vxDate=$('#vxDate'),vxNext=$('#vxNext');
+  const vxAnimals=()=>S.animals.filter(a=>a.owner===vxAcc.value&&['active','transfer'].includes(a.status));
+  const vxFill=()=>{const L=vxAnimals();$('#vxList').innerHTML=L.length?'<fieldset style="border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0"><legend class="mut">Qaysi hayvonlar</legend><div class="list" style="gap:4px">'+L.map(a=>`<label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" name="vxT" value="${esc(a.tag)}" checked style="width:22px;min-height:22px"><span><b class="mono">${esc(a.tag)}</b> · ${esc(a.sp)}, ${esc(a.color)}</span></label>`).join('')+'</div></fieldset>':'<div class="hint wait">Bu xonadonda faol hayvon yoʻq.</div>';
+    const sp=new Set(L.map(a=>a.sp));vxD.innerHTML=VAX.filter(v=>v.sp.some(x=>sp.has(x))).map(v=>`<option>${v.d}</option>`).join('')||'<option>—</option>';vxCalc()};
+  const vxCalc=()=>{const v=VAX.find(x=>x.d===vxD.value);if(v&&vxDate.value)vxNext.value=addM(vxDate.value,v.m)};
+  vxAcc.onchange=vxFill;vxD.onchange=vxCalc;vxDate.onchange=vxCalc;vxFill();
+  document.querySelectorAll('[data-vxgo]').forEach(b=>b.onclick=()=>{vxAcc.value=b.dataset.vxgo;vxFill();$('#vxf').scrollIntoView({behavior:'smooth',block:'start'})});
+  $('#vxf').onsubmit=e=>{e.preventDefault();const h=$('#vxHint'),tags=[...document.querySelectorAll('[name=vxT]:checked')].map(x=>x.value),v=VAX.find(x=>x.d===vxD.value);
+    const er=m=>{h.hidden=false;h.textContent=m};
+    if(!tags.length)return er('Kamida bitta hayvonni tanlang.');if(!v)return er('Kasallikni tanlang.');
+    const bad=tags.filter(t=>!v.sp.includes(an(t).sp));if(bad.length)return er(bad.join(', ')+': bu vaksina '+an(bad[0]).sp.toLowerCase()+' uchun emas. Belgini olib tashlang.');
+    if(vxNext.value<=vxDate.value)return er('Keyingi emlash sanasi emlash sanasidan keyin boʻlsin.');
+    tags.forEach(t=>vaccinate(t,v.d,vxDate.value,vxNext.value,$('#vxSer').value.trim(),who()));rerender();toast(tags.length+' ta hayvon emlandi: '+v.d)};
   $('#rgf').onsubmit=e=>{e.preventDefault();const acc=$('#rAcc').value,h=$('#rHint');let origin='Birlamchi roʻyxat';
     if(or.value==='born'){const m=an(norm($('#rMom').value));
       if(!m||m.owner!==acc||m.status!=='active'||m.sex!=='Urgʻochi'){h.hidden=false;h.className='hint bad';h.textContent='Ona shu xonadon hisobidagi faol urgʻochi hayvon boʻlishi kerak. Begona yoki oʻgʻirlangan hayvonni bola deb qoʻshib boʻlmaydi.';return}
@@ -497,7 +541,12 @@ function bindReg(){
 
 /* ---------- AUTH ---------- */
 let av='login',lt='owner',act=null,applied=null,rgs=null;
-const TUMAN=['Markaziy tuman','Shimoliy tuman','Janubiy tuman','Sharqiy tuman','Gʻarbiy tuman'];
+/* Xorazm viloyati: 11 tuman va 2 shahar */
+const TUMAN=['Urganch shahri','Xiva shahri','Bogʻot tumani','Gurlan tumani','Qoʻshkoʻpir tumani','Urganch tumani','Xazorasp tumani','Xonqa tumani','Xiva tumani','Shovot tumani','Yangiariq tumani','Yangibozor tumani','Tuproqqalʼa tumani'];
+/* Mahallalar (MFY): rasmiy roʻyxat hokimlik yoki Mahalla vazirligidan olinib shu yerga yuklanadi. Hozircha boʻsh: tanlash yoki qoʻlda yozish mumkin */
+const MFY={};
+const tumOpts=()=>TUMAN.map(t=>`<option>${t}</option>`).join('');
+const mfyOpts=t=>(MFY[t]||[]).map(m=>`<option value="${esc(m)}">`).join('');
 /* ariza egasi (roʻyxatdan oʻtgan, hali hisob ochilmagan) kabineti */
 const myApp=()=>S.apps.find(a=>a.id===sess?.id);
 function vApp(){const a=myApp(),done=a.status==='approved';
@@ -530,10 +579,10 @@ function vAuth(){
     if(act.step===2)return `<div class="auth panel"><h2>SMS-kodni kiriting</h2><p class="mut">${fmtPh(act.phone)} raqamiga 4 xonali kod yuborildi.</p><div class="sms">Namuna rejimi: SMS haqiqatda yuborilmaydi. Kod: <b>${act.code}</b></div><form id="a2">${field('aCode','Kod','required inputmode="numeric" maxlength="4" autocomplete="one-time-code"')}${errBox}<button class="pri">Tasdiqlash</button></form>${back}</div>`;
     return `<div class="auth panel"><h2>PIN-kod oʻrnating</h2><p class="mut">${esc(hh(act.acc).name)}, keyingi safar telefon raqam va shu PIN-kod bilan kirasiz. PIN-kodni hech kimga aytmang.</p><form id="a3">${field('aPin','Yangi PIN-kod (4 raqam)','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${field('aPin2','PIN-kodni takrorlang','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${errBox}<button class="pri">Saqlash va kirish</button></form></div>`}
   if(av==='apply'){const back=`<button class="lnk" data-av="login">← Kirishga qaytish</button>`,st=`<div class="steps">${['Maʼlumotlar','SMS-kod','PIN-kod'].map((x,i)=>`<span class="${(rgs?.step||1)>i?'on':''}">${i+1}. ${x}</span>`).join('')}</div>`;
-    if(!rgs||rgs.step===1)return `<div class="auth panel"><h2>Roʻyxatdan oʻtish</h2>${st}<p class="mut">Hayvon boqadigan xonadon egasi uchun. Bitta xonadonga bitta hisob ochiladi.</p><form id="apf">${field('pN','Familiya, ism, otasining ismi','required autocomplete="name"')}${field('pJ','JShShIR (pasportdagi 14 raqam)','required inputmode="numeric" maxlength="14"')}${field('pP','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67" autocomplete="tel"')}<label>Tuman<select id="pT">${TUMAN.map(t=>`<option>${t}</option>`).join('')}</select></label>${field('pA','MFY, koʻcha, uy raqami','required')}<label><span><input type="checkbox" id="pOk" required style="width:auto;min-height:0"> Shaxsiy maʼlumotlarimni chorva reyestrini yuritish uchun ishlatishga roziman</span></label>${errBox}<button class="pri">Davom etish</button></form>${back}</div>`;
+    if(!rgs||rgs.step===1)return `<div class="auth panel"><h2>Roʻyxatdan oʻtish</h2>${st}<p class="mut">Hayvon boqadigan xonadon egasi uchun. Bitta xonadonga bitta hisob ochiladi.</p><form id="apf">${field('pN','Familiya, ism, otasining ismi','required autocomplete="name"')}${field('pJ','JShShIR (pasportdagi 14 raqam)','required inputmode="numeric" maxlength="14"')}${field('pP','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67" autocomplete="tel"')}<label>Tuman (shahar)<select id="pT">${tumOpts()}</select></label><label>Mahalla (MFY)<input id="pM" required list="pML" placeholder="Roʻyxatdan tanlang yoki yozing" autocomplete="off"><datalist id="pML"></datalist></label>${field('pA','Koʻcha va uy raqami','required')}<label><span><input type="checkbox" id="pOk" required style="width:auto;min-height:0"> Shaxsiy maʼlumotlarimni chorva reyestrini yuritish uchun ishlatishga roziman</span></label>${errBox}<button class="pri">Davom etish</button></form>${back}</div>`;
     if(rgs.step===2)return `<div class="auth panel"><h2>Telefonni tasdiqlang</h2>${st}<p class="mut">${fmtPh(rgs.f.phone)} raqamiga 4 xonali kod yuborildi.</p><div class="sms">Namuna rejimi: SMS haqiqatda yuborilmaydi. Kod: <b>${rgs.code}</b></div><form id="rg2">${field('rCode','SMS-kod','required inputmode="numeric" maxlength="4" autocomplete="one-time-code"')}${errBox}<button class="pri">Tasdiqlash</button></form>${back}</div>`;
     return `<div class="auth panel"><h2>PIN-kod oʻrnating</h2>${st}<p class="mut">Keyingi safar telefon raqam va shu PIN-kod bilan kirasiz. Uni hech kimga aytmang.</p><form id="rg3">${field('rPin','PIN-kod (4 raqam)','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${field('rPin2','PIN-kodni takrorlang','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${errBox}<button class="pri">Roʻyxatdan oʻtishni yakunlash</button></form></div>`}
-  if(av==='sreg')return `<div class="auth panel"><h2>Xodim sifatida roʻyxatdan oʻtish</h2><p class="mut">Ariza viloyat veterinariya boshqarmasiga tushadi. Tasdiqlangandan keyin shu login va parol bilan kirasiz.</p><form id="srf">${field('xN','F.I.Sh.','required autocomplete="name"')}<div class="two"><label>Lavozim<select id="xR"><option value="vet">Tuman veterinari</option><option value="qushxona">Qushxona veterinari</option></select></label><label>Tuman<select id="xT">${TUMAN.map(t=>`<option>${t}</option>`).join('')}</select></label></div>${field('xP','Qushxona nomi (qushxona veterinari uchun)','')}${field('xPh','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67"')}<div class="two">${field('xL','Login','required autocomplete="username"')}${field('xW','Parol (kamida 6 belgi)','required type="password" minlength="6" autocomplete="new-password"')}</div>${errBox}<button class="pri">Ariza yuborish</button></form><button class="lnk" data-av="login">← Kirishga qaytish</button></div>`;
+  if(av==='sreg')return `<div class="auth panel"><h2>Xodim sifatida roʻyxatdan oʻtish</h2><p class="mut">Ariza viloyat veterinariya boshqarmasiga tushadi. Tasdiqlangandan keyin shu login va parol bilan kirasiz.</p><form id="srf">${field('xN','F.I.Sh.','required autocomplete="name"')}<div class="two"><label>Lavozim<select id="xR"><option value="vet">Tuman veterinari</option><option value="qushxona">Qushxona veterinari</option></select></label><label>Tuman (shahar)<select id="xT">${tumOpts()}</select></label></div>${field('xP','Qushxona nomi (qushxona veterinari uchun)','')}${field('xPh','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67"')}<div class="two">${field('xL','Login','required autocomplete="username"')}${field('xW','Parol (kamida 6 belgi)','required type="password" minlength="6" autocomplete="new-password"')}</div>${errBox}<button class="pri">Ariza yuborish</button></form><button class="lnk" data-av="login">← Kirishga qaytish</button></div>`;
   if(av==='check'){const a=chk&&an(chk);return `<div class="auth panel"><h2>Hayvonni tekshirish</h2><p class="mut">Sotib olishdan oldin hayvon reyestrda borligini va oʻgʻirlanmaganini tekshiring. Kirish shart emas.</p><form id="chf" style="grid-template-columns:minmax(0,1fr) auto;align-items:end">${field('chIn','Sirgʻa raqami','required placeholder="UZ 01 000001" autocomplete="off" value="'+esc(chk)+'"')}<button class="pri">Tekshirish</button></form><button id="chScan" style="width:100%;margin-top:10px">Kamera bilan skanerlash</button><div style="margin-top:14px">${chk?pubCard(a,chk):''}</div><button class="lnk" data-av="login">← Kirishga qaytish</button></div>`}
   return `<div class="auth panel"><h2>Ariza holati</h2><form id="stf">${field('tP','Arizada koʻrsatilgan telefon raqam','required inputmode="tel" placeholder="90 123 45 67"')}<button class="pri">Tekshirish</button></form><div id="tOut" style="margin-top:12px"></div><button class="lnk" data-av="login">← Kirishga qaytish</button></div>`;
 }
@@ -566,7 +615,8 @@ function bindAuth(){
     if(!/^\d{4}$/.test(p))return aErr('PIN-kod 4 ta raqam boʻlsin.');if(p!==$('#aPin2').value)return aErr('PIN-kodlar mos emas.');
     if(/^(\d)\1{3}$|^(1234|4321|0000)$/.test(p))return aErr('Juda oson PIN-kod. Boshqasini tanlang.');
     const h=hh(act.acc);const first=!h.active;h.pin=fnv(p);h.active=true;log('Egasi: '+h.acc,first?'Ilova faollashtirildi':'PIN-kod tiklandi','',h.acc+', SMS-kod bilan tasdiqlandi');save();login({type:'owner',acc:h.acc})});
-  $('#apf')&&($('#apf').onsubmit=e=>{e.preventDefault();const f={name:$('#pN').value.trim().replace(/\s+/g,' '),jsh:$('#pJ').value.replace(/\D/g,''),phone:ph($('#pP').value),addr:$('#pT').value+', '+$('#pA').value.trim()};
+  $('#pT')&&($('#pT').onchange=()=>{$('#pML').innerHTML=mfyOpts($('#pT').value)},$('#pML').innerHTML=mfyOpts($('#pT').value));
+  $('#apf')&&($('#apf').onsubmit=e=>{e.preventDefault();const f={name:$('#pN').value.trim().replace(/\s+/g,' '),jsh:$('#pJ').value.replace(/\D/g,''),phone:ph($('#pP').value),addr:$('#pT').value+', '+$('#pM').value.trim().replace(/\s+/g,' ')+', '+$('#pA').value.trim()};
     if(f.name.split(' ').length<2)return aErr('Familiya va ismni toʻliq yozing.');
     const er=dupErr(f);if(er)return aErr(er.startsWith('Bu ')?'Bu maʼlumotlar bilan hisob allaqachon bor. Kirish sahifasidan kiring yoki PIN-kodni tiklang.':er);
     if(S.apps.some(a=>a.status==='new'&&(a.jsh===f.jsh||a.phone===f.phone)))return aErr('Bu telefon yoki JShShIR bilan ariza allaqachon bor. Telefon va PIN-kod bilan kiring.');
@@ -588,7 +638,7 @@ function bindAuth(){
     o.innerHTML=!a?'<div class="hint wait">Bu raqam bilan ariza topilmadi.</div>':a.status==='new'?'<div class="hint wait">Ariza koʻrib chiqilmoqda. Veterinar siz bilan bogʻlanadi.</div>':a.status==='rejected'?`<div class="hint bad">Ariza rad etilgan. ${esc(a.reason||'Tuman veterinariya boʻlimiga murojaat qiling.')}</div>`:`<div class="hint ok">Hisob ochildi: <b>${esc(a.acc)}</b>. Endi “Birinchi marta kiryapman” orqali ilovani faollashtiring.</div>`});
 }
 /* ---------- xavfsizlik ---------- */
-const APPV='1.1.0',MAXF=5,LOCK_MS=15*60e3,SESS_MS=12*36e5;
+const APPV='1.2.0',MAXF=5,LOCK_MS=15*60e3,SESS_MS=12*36e5;
 function devName(){const u=navigator.userAgent;const os=/android/i.test(u)?'Android':/iphone|ipad/i.test(u)?'iPhone':/windows/i.test(u)?'Windows':/mac/i.test(u)?'Mac':'Qurilma';const br=/edg\//i.test(u)?'Edge':/chrome|crios/i.test(u)?'Chrome':/firefox/i.test(u)?'Firefox':/safari/i.test(u)?'Safari':'brauzer';return os+' · '+br}
 const lockLeft=o=>o.lockUntil&&o.lockUntil>Date.now()?Math.ceil((o.lockUntil-Date.now())/60e3):0;
 /* o — xonadon yoki xodim; ok — urinish natijasi. Qaytaradi: xato matni yoki '' */
@@ -668,7 +718,7 @@ function pubCard(a,q){
   if(!a)return `<div class="hint bad"><b>${esc(q)} reyestrda yoʻq.</b> Bunday sirgʻali hayvonni sotib olmang: sirgʻa soxta boʻlishi mumkin.</div>`;
   const msg={active:['ok','Reyestrda, faol. Sotuvchidan xonadon hisob raqamini soʻrang — quyidagi raqam bilan bir xil boʻlishi kerak. Pulni faqat ilovada oʻtkazma yuborilgandan keyin bering.'],transfer:['wait','Bu hayvon hozir boshqa xonadonga oʻtkazilmoqda.'],stolen:['bad','OʻGʻIRLANGAN DEB QIDIRUVDA! Sotib olmang va 102 raqamiga qoʻngʻiroq qiling.'],dead:['bad','Bu sirgʻa oʻlgan hayvonga tegishli. Tirik hayvonda boʻlsa — sirgʻa soxta.'],slaughtered:['bad','Bu sirgʻa soʻyilgan hayvonga tegishli. Tirik hayvonda boʻlsa — sirgʻa soxta.'],replaced:['bad','Bu sirgʻa yopilgan va yangisi bilan almashtirilgan.'],death_req:['wait','Egasi bu hayvon oʻlgani haqida xabar bergan.'],tag_req:['wait','Egasi sirgʻa yoʻqolgani haqida xabar bergan.']}[a.status];
   const h=hh(a.owner);
-  return `${tagSvg(a.tag,a.status!=='active')}<div style="display:flex;gap:12px;align-items:center;margin:10px 0">${photo(a)}<div>${desc(a)}<div class="mut">Egasi: ${esc(mask(h.name))} · <span class="mono">${esc(h.acc)}</span></div></div></div><div class="hint ${msg[0]}">${esc(msg[1])}</div>`;
+  return `${tagSvg(a.tag,a.status!=='active')}<div style="display:flex;gap:12px;align-items:center;margin:10px 0">${photo(a)}<div>${desc(a)}<div class="mut">Egasi: ${esc(mask(h.name))} · <span class="mono">${esc(h.acc)}</span></div></div></div><div class="hint ${msg[0]}">${esc(msg[1])}</div><h3 style="margin:14px 0 6px">Emlash</h3>${vaxBlock(a)}`;
 }
 function qrDlg(tag){const a=an(tag),u=tagUrl(tag),svg=qrSvg(u);
   modal(`<h2>Hayvonning QR-kodi</h2><p class="mut" style="margin:0">${desc(a)}. Xaridor kodni telefon kamerasi bilan skanerlab, hayvon reyestrda borligini va oʻgʻirlanmaganini tekshiradi.</p>
