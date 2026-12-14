@@ -13,6 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Chorva">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -173,7 +174,7 @@ function openAcc(f,actor,t){S.seq.acc++;const acc='XN-01-'+pad(S.seq.acc,6);S.ho
 const who=()=>sess?.type==='staff'?(RN[stf().role]+': '+stf().name):'Egasi: '+me;
 const stf=()=>S.staff.find(u=>u.login===sess?.login);
 function reg(acc,f,actor,t,origin){S.seq.tag++;const tag=tagNo(S.seq.tag);S.animals.push({tag,owner:acc,status:'active',photo:'',...f,origin:origin||'Birlamchi roʻyxat',t:t||Date.now()});log(actor,'Roʻyxatga olindi',tag,`${f.sp}, ${acc} hisobiga. Kelib chiqishi: ${origin||'birlamchi roʻyxat'}`,t);return tag}
-function send(tag,from,to,kind,price,t){S.seq.tr++;const tr={id:S.seq.tr,tag,from,to,kind,price:+price||0,status:'pending',t:t||Date.now()};S.transfers.push(tr);an(tag).status='transfer';delete an(tag).handover;log('Egasi: '+from,'Oʻtkazma yuborildi',tag,`${from} → ${to} (${kind==='sotuv'?'sotuv, '+som(price):'sovgʻa/berish'})`,t);return tr}
+function send(tag,from,to,kind,price,t,g){S.seq.tr++;const tr={id:S.seq.tr,tag,from,to,kind,price:+price||0,status:'pending',t:t||Date.now(),g:g||''};S.transfers.push(tr);an(tag).status='transfer';delete an(tag).handover;log('Egasi: '+from,'Oʻtkazma yuborildi',tag,`${from} → ${to} (${kind==='sotuv'?'sotuv, '+som(price):'sovgʻa/berish'})`,t);return tr}
 function accept(tr,t){tr.status='accepted';tr.done=t||Date.now();const a=an(tr.tag);a.owner=tr.to;a.status='active';log('Egasi: '+tr.to,'Oʻtkazma qabul qilindi',tr.tag,`Yangi egasi ${tr.to}`,t)}
 
 /* ---------- ear tag picture ---------- */
@@ -220,11 +221,16 @@ function vOwner(){
       ${a.status==='active'?`<button class="sm" data-rep="${esc(a.tag)}">Xabar berish</button>`:''}
       ${a.status==='active'&&!hoOk(a)?`<button class="sm" data-ho="${esc(a.tag)}">Qushxonaga topshirish</button>`:''}
       ${a.status==='active'&&hoOk(a)?`<div class="sms" style="width:100%">Qushxonaga topshirish kodi: <b>${esc(a.handover.code)}</b><br>${esc(a.handover.place)} · ${fmtT(a.handover.exp)} gacha. Kodni faqat qushxona veterinariga ayting. <button class="sm" data-hoc="${esc(a.tag)}">Bekor qilish</button></div>`:''}
-      ${a.status==='stolen'?`<button class="sm" data-found="${esc(a.tag)}">Topildi</button>`:''}</div></div>`).join('')}</div>`:`<div class="empty">Hisobingizda hayvon yoʻq.</div>`}
+      ${a.status==='stolen'?`<button class="sm" data-found="${esc(a.tag)}">Topildi</button>`:''}
+      <button class="sm" data-qr="${esc(a.tag)}">QR-kod</button></div></div>`).join('')}</div>`:`<div class="empty">Hisobingizda hayvon yoʻq.</div>`}
    </div></div>
    <div>
-    <div class="panel"><h3>Kiruvchi oʻtkazmalar</h3>${inc.length?`<div class="list">${inc.map(t=>{const a=an(t.tag),f=hh(t.from);return `<div class="item"><div><b class="mono">${esc(t.tag)}</b> · ${esc(a.sp)}<div class="mut">${esc(mask(f.name))} (${esc(t.from)}) dan · ${t.kind==='sotuv'?som(t.price):'sovgʻa'} · ${fmtT(t.t+TR_TTL)} gacha</div></div><div style="display:flex;gap:6px"><button class="sm pri" data-acc="${t.id}">Qabul qilish</button><button class="sm" data-rej="${t.id}">Rad etish</button></div></div>`}).join('')}</div>`:`<p class="mut">Kutilayotgan oʻtkazma yoʻq.</p>`}</div>
-    <div class="panel"><h3>Chiquvchi oʻtkazmalar</h3>${out.length?`<div class="list">${out.map(t=>`<div class="item"><div><b class="mono">${esc(t.tag)}</b><div class="mut">→ ${esc(mask(hh(t.to).name))} (${esc(t.to)}) tasdigʻini kutmoqda, ${fmtT(t.t+TR_TTL)} gacha</div></div><button class="sm" data-can="${t.id}">Bekor qilish</button></div>`).join('')}</div>`:`<p class="mut">Yoʻq.</p>`}</div>
+    <div class="panel"><h3>Profil</h3><table><tbody><tr><td class="mut">Telefon</td><td>${fmtPh(h.phone)}</td></tr><tr><td class="mut">Manzil</td><td>${esc(h.addr)}</td></tr></tbody></table>
+     ${h.phoneReq?`<div class="hint wait" style="margin-top:10px">Telefonni ${fmtPh(h.phoneReq.phone)} ga oʻzgartirish soʻrovi veterinarda.</div>`:''}
+     ${h.phoneRej?`<div class="hint bad" style="margin-top:10px">Telefon oʻzgartirish rad etildi: ${esc(h.phoneRej)}</div>`:''}
+     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px"><button class="sm" id="pinCh">PIN-kodni oʻzgartirish</button>${h.phoneReq?'':`<button class="sm" id="phCh">Telefonni oʻzgartirish</button>`}</div></div>
+    <div class="panel"><h3>Kiruvchi oʻtkazmalar</h3>${inc.length?`<div class="list">${groups(inc).map(g=>{const t=g[0],f=hh(t.from),sum=g.reduce((s,x)=>s+x.price,0);return `<div class="item"><div>${g.map(x=>`<b class="mono">${esc(x.tag)}</b> · ${esc(an(x.tag).sp)}`).join('<br>')}<div class="mut">${esc(mask(f.name))} (${esc(t.from)}) dan · ${t.kind==='sotuv'?som(sum)+(g.length>1?' jami':''):'sovgʻa'} · ${fmtT(t.t+TR_TTL)} gacha</div></div><div style="display:flex;gap:6px"><button class="sm pri" data-acc="${t.id}">Qabul qilish${g.length>1?' ('+g.length+')':''}</button><button class="sm" data-rej="${t.id}">Rad etish</button></div></div>`}).join('')}</div>`:`<p class="mut">Kutilayotgan oʻtkazma yoʻq.</p>`}</div>
+    <div class="panel"><h3>Chiquvchi oʻtkazmalar</h3>${out.length?`<div class="list">${groups(out).map(g=>{const t=g[0];return `<div class="item"><div>${g.map(x=>`<b class="mono">${esc(x.tag)}</b>`).join(', ')}<div class="mut">→ ${esc(mask(hh(t.to).name))} (${esc(t.to)}) tasdigʻini kutmoqda, ${fmtT(t.t+TR_TTL)} gacha</div></div><button class="sm" data-can="${t.id}">Bekor qilish</button></div>`}).join('')}</div>`:`<p class="mut">Yoʻq.</p>`}</div>
     <div class="panel"><h3>Tarix</h3>${hist.length?`<div class="list">${hist.map(e=>`<div><b>${esc(e.action)}</b> <span class="mono">${esc(e.tag)}</span><div class="mut">${fmtT(e.t)} · ${esc(e.detail)}</div></div>`).join('')}</div>`:'<p class="mut">Hozircha boʻsh.</p>'}</div>
    </div></div>`;
 }
@@ -235,19 +241,45 @@ function bindOwner(){
   document.querySelectorAll('[data-ho]').forEach(b=>b.onclick=()=>hoDlg(b.dataset.ho));
   document.querySelectorAll('[data-hoc]').forEach(b=>b.onclick=()=>{const a=an(b.dataset.hoc);delete a.handover;log('Egasi: '+me,'Qushxonaga topshirish bekor qilindi',a.tag,'');rerender()});
   document.querySelectorAll('[data-found]').forEach(b=>b.onclick=()=>{const a=an(b.dataset.found);a.status='active';log('Egasi: '+me,'Topildi deb belgilandi',a.tag,'Qidiruv bekor qilindi');rerender();toast('Hayvon yana faol')});
-  document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{accept(S.transfers.find(t=>t.id==b.dataset.acc));rerender();toast('Hayvon hisobingizga qoʻshildi')});
-  document.querySelectorAll('[data-rej],[data-can]').forEach(b=>b.onclick=()=>{const id=b.dataset.rej||b.dataset.can,t=S.transfers.find(x=>x.id==id);t.status=b.dataset.rej?'rejected':'cancelled';an(t.tag).status='active';log('Egasi: '+me,b.dataset.rej?'Oʻtkazma rad etildi':'Oʻtkazma bekor qilindi',t.tag,`${t.from} → ${t.to}`);rerender()});
+  document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{const g=grpOf(b.dataset.acc);g.forEach(t=>accept(t));rerender();toast(g.length>1?g.length+' ta hayvon hisobingizga qoʻshildi':'Hayvon hisobingizga qoʻshildi')});
+  document.querySelectorAll('[data-rej],[data-can]').forEach(b=>b.onclick=()=>{grpOf(b.dataset.rej||b.dataset.can).forEach(t=>{t.status=b.dataset.rej?'rejected':'cancelled';an(t.tag).status='active';log('Egasi: '+me,b.dataset.rej?'Oʻtkazma rad etildi':'Oʻtkazma bekor qilindi',t.tag,`${t.from} → ${t.to}`)});rerender()});
+  document.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>qrDlg(b.dataset.qr));
+  $('#pinCh').onclick=pinDlg;$('#phCh')&&($('#phCh').onclick=phoneDlg);
+}
+const groups=list=>{const m=new Map();list.forEach(t=>{const k=t.g||'s'+t.id;m.has(k)?m.get(k).push(t):m.set(k,[t])});return [...m.values()]};
+const grpOf=id=>{const t=S.transfers.find(x=>x.id==id);return t.g?S.transfers.filter(x=>x.g===t.g&&x.status==='pending'):[t]};
+function pinDlg(){
+  modal(`<h2>PIN-kodni oʻzgartirish</h2><form id="pf">${field('o1','Hozirgi PIN-kod','required type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"')}${field('n1','Yangi PIN-kod','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${field('n2','Yangi PIN-kodni takrorlang','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}<div id="pE" class="hint bad" hidden></div><div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>Bekor</button><button class="pri">Saqlash</button></div></form>`,d=>{
+    d.querySelector('#pf').onsubmit=e=>{e.preventDefault();const h=hh(me),q=s=>d.querySelector(s).value,er=m=>{const x=d.querySelector('#pE');x.hidden=false;x.textContent=m};
+      if(h.pin!==fnv(q('#o1')))return er('Hozirgi PIN-kod notoʻgʻri.');const p=q('#n1');
+      if(!/^\d{4}$/.test(p))return er('PIN-kod 4 ta raqam boʻlsin.');if(p!==q('#n2'))return er('Yangi PIN-kodlar mos emas.');
+      if(/^(\d)\1{3}$|^(1234|4321|0000)$/.test(p))return er('Juda oson PIN-kod.');if(fnv(p)===h.pin)return er('Yangi PIN-kod eskisidan farq qilsin.');
+      h.pin=fnv(p);log('Egasi: '+me,'PIN-kod oʻzgartirildi','',me);d.close();rerender();toast('PIN-kod oʻzgartirildi')};
+  });
+}
+function phoneDlg(){
+  modal(`<h2>Telefon raqamni oʻzgartirish</h2><p class="mut" style="margin:0">Telefon raqami orqali hisobga kiriladi, shuning uchun uni faqat veterinar shaxsingizni tekshirib oʻzgartiradi.</p><form id="phf">${field('nP','Yangi telefon raqam','required inputmode="tel" placeholder="90 123 45 67"')}<label>Sababi<select id="nR"><option>Raqamim almashdi</option><option>Telefonim yoʻqoldi yoki oʻgʻirlandi</option><option>Boshqa sabab</option></select></label><div id="phE" class="hint bad" hidden></div><div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>Bekor</button><button class="pri">Soʻrov yuborish</button></div></form>`,d=>{
+    d.querySelector('#phf').onsubmit=e=>{e.preventDefault();const p=ph(d.querySelector('#nP').value),x=d.querySelector('#phE');
+      if(p.length!==9){x.hidden=false;x.textContent='Telefon raqam 9 ta raqam boʻlsin.';return}
+      if(S.households.some(h=>h.phone===p)||S.apps.some(a=>a.phone===p&&a.status==='new')){x.hidden=false;x.textContent='Bu raqam boshqa hisobga biriktirilgan.';return}
+      const h=hh(me);h.phoneReq={phone:p,why:d.querySelector('#nR').value,t:Date.now()};delete h.phoneRej;log('Egasi: '+me,'Telefon oʻzgartirish soʻrovi','',`${fmtPh(h.phone)} → ${fmtPh(p)}`);d.close();rerender();toast('Soʻrov veterinarga yuborildi')};
+  });
 }
 function sendDlg(tag){
-  const a=an(tag);
-  modal(`<h2>Hayvonni joʻnatish</h2>${tagSvg(tag)}<p class="mut" style="margin:0">${desc(a)}. Xuddi karta raqamiga pul oʻtkazgandek: qabul qiluvchi xonadonning hisob raqamini kiriting. U tasdiqlagandan keyin hayvon uning hisobiga oʻtadi.</p>
-  <form id="sf"><label>Qabul qiluvchi hisob raqami<input id="to" required placeholder="XN-01-000002" autocomplete="off"></label><div id="whom" class="hint wait">Raqamni kiriting</div>
-  <div class="two"><label>Turi<select id="kind"><option value="sotuv">Sotuv</option><option value="sovga">Sovgʻa / bepul berish</option></select></label><label id="prL">Narxi (soʻm)<input id="pr" type="number" min="0" step="10000" inputmode="numeric"></label></div>
+  const others=S.animals.filter(x=>x.owner===me&&x.status==='active');
+  modal(`<h2>Hayvonni joʻnatish</h2><p class="mut" style="margin:0">Xuddi karta raqamiga pul oʻtkazgandek: qabul qiluvchi xonadonning hisob raqamini kiriting. U tasdiqlagandan keyin hayvonlar uning hisobiga oʻtadi.</p>
+  <form id="sf"><fieldset style="border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0"><legend class="mut">Qaysi hayvonlar (<span id="cnt">1</span> ta)</legend><div class="list" style="gap:4px;max-height:200px;overflow:auto">${others.map(x=>`<label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" name="tg" value="${esc(x.tag)}" ${x.tag===tag?'checked':''} style="width:22px;min-height:22px"><span><b class="mono">${esc(x.tag)}</b> · ${esc(x.sp)}, ${esc(x.color)}</span></label>`).join('')}</div></fieldset><label>Qabul qiluvchi hisob raqami<input id="to" required placeholder="XN-01-000002" autocomplete="off"></label><div id="whom" class="hint wait">Raqamni kiriting</div>
+  <div class="two"><label>Turi<select id="kind"><option value="sotuv">Sotuv</option><option value="sovga">Sovgʻa / bepul berish</option></select></label><label id="prL">Umumiy narx (soʻm)<input id="pr" type="number" min="0" step="10000" inputmode="numeric"></label></div>
   <div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>Bekor</button><button class="pri" id="go" disabled>Joʻnatish</button></div></form>`,d=>{
     const to=d.querySelector('#to'),w=d.querySelector('#whom'),go=d.querySelector('#go'),k=d.querySelector('#kind');
     to.oninput=()=>{const v=to.value.trim().toUpperCase(),h=hh(v);if(v===me){w.className='hint bad';w.textContent='Oʻz hisobingizga joʻnatib boʻlmaydi';go.disabled=true}else if(h){w.className='hint ok';w.textContent='Qabul qiluvchi: '+mask(h.name)+' — ism toʻgʻriligini tekshiring';go.disabled=false}else{w.className='hint wait';w.textContent=v?'Bunday hisob raqam topilmadi':'Raqamni kiriting';go.disabled=true}};
     k.onchange=()=>d.querySelector('#prL').hidden=k.value!=='sotuv';
-    d.querySelector('#sf').onsubmit=e=>{e.preventDefault();send(tag,me,to.value.trim().toUpperCase(),k.value,k.value==='sotuv'?d.querySelector('#pr').value:0);d.close();rerender();toast('Oʻtkazma yuborildi — qabul qiluvchi tasdigʻi kutilmoqda')};
+    const tgs=()=>[...d.querySelectorAll('[name=tg]:checked')].map(x=>x.value);
+    d.querySelectorAll('[name=tg]').forEach(c=>c.onchange=()=>{d.querySelector('#cnt').textContent=tgs().length;to.oninput()});
+    d.querySelector('#sf').onsubmit=e=>{e.preventDefault();const list=tgs();if(!list.length){toast('Kamida bitta hayvonni tanlang');return}
+      const total=k.value==='sotuv'?+d.querySelector('#pr').value||0:0,g=list.length>1?'G'+Date.now():'',share=Math.round(total/list.length);
+      list.forEach((t,i)=>send(t,me,to.value.trim().toUpperCase(),k.value,i===list.length-1?total-share*(list.length-1):share,null,g));
+      d.close();rerender();toast((list.length>1?list.length+' ta hayvon':'Hayvon')+' joʻnatildi — qabul qiluvchi tasdigʻi kutilmoqda')};
   });
 }
 function hoDlg(tag){
@@ -272,9 +304,10 @@ function repDlg(tag){
 /* ---------- VET ---------- */
 function vVet(){
   const reqs=S.animals.filter(a=>['death_req','tag_req'].includes(a.status));
-  const apps=S.apps.filter(a=>a.status==='new');
+  const apps=S.apps.filter(a=>a.status==='new'),phr=S.households.filter(h=>h.phoneReq);
   return `<div class="grid"><div>
    <div class="panel"><h2>Hisob ochish uchun arizalar</h2>${apps.length?`<div class="list">${apps.map(a=>`<div class="item"><div><b>${esc(a.name)}</b><div class="mut">${esc(a.addr)} · ${fmtPh(a.phone)} · JShShIR ${esc(a.jsh)}</div><div class="mut">${fmtT(a.t)}</div></div><div style="display:flex;gap:6px"><button class="sm pri" data-appok="${a.id}">Tekshirdim, hisob ochish</button><button class="sm" data-appno="${a.id}">Rad etish</button></div></div>`).join('')}</div><p class="mut">Hisob ochishdan oldin xonadonga borib, egasining shaxsini va hayvonlarni koʻring.</p>`:`<div class="empty">Yangi ariza yoʻq.</div>`}</div>
+   ${phr.length?`<div class="panel"><h2>Telefon oʻzgartirish soʻrovlari</h2><div class="list">${phr.map(h=>`<div class="item"><div><b>${esc(h.name)}</b> · <span class="mono">${esc(h.acc)}</span><div class="mut">${fmtPh(h.phone)} → <b>${fmtPh(h.phoneReq.phone)}</b> · ${esc(h.phoneReq.why)}</div></div><div style="display:flex;gap:6px"><button class="sm pri" data-phok="${esc(h.acc)}">Shaxs tekshirildi, oʻzgartirish</button><button class="sm" data-phno="${esc(h.acc)}">Rad etish</button></div></div>`).join('')}</div><p class="mut">Oʻzgartirishdan oldin egasining pasportini koʻring. Telefon oʻgʻirlangan boʻlsa, eski PIN-kod ham bekor qilinadi.</p></div>`:''}
    <div class="panel"><h2>Kutilayotgan soʻrovlar</h2>${reqs.length?`<div class="list">${reqs.map(a=>`<div class="item"><div style="display:flex;gap:12px;align-items:center">${photo(a)}<div><b class="mono">${esc(a.tag)}</b> ${stBadge(a.status)}<div>${desc(a)}</div><div class="mut">${esc(hh(a.owner).name)} · ${esc(a.owner)}${a.note?' · '+esc(a.note):''}</div></div></div>
      ${a.status==='death_req'?`<button class="sm pri" data-dead="${esc(a.tag)}">Hisobdan chiqarish</button>`:`<button class="sm pri" data-retag="${esc(a.tag)}">Sirgʻani almashtirish</button>`}</div>`).join('')}</div>`:`<div class="empty">Soʻrov yoʻq.</div>`}</div>
    <div class="panel"><h2>Hayvonni roʻyxatga olish</h2>
@@ -300,7 +333,12 @@ function bindVet(){
   document.querySelectorAll('[data-appok]').forEach(b=>b.onclick=()=>{const a=S.apps.find(x=>x.id==b.dataset.appok),er=dupErr(a);
     if(er){toast(er);return}
     approveApp(a,who());rerender();toast('Hisob ochildi: '+a.acc+'. Egasiga SMS yuborildi')});
-  document.querySelectorAll('[data-appno]').forEach(b=>b.onclick=()=>{const a=S.apps.find(x=>x.id==b.dataset.appno);a.status='rejected';log(who(),'Ariza rad etildi','',a.name+', '+fmtPh(a.phone));rerender()});
+  document.querySelectorAll('[data-appno]').forEach(b=>b.onclick=()=>{const a=S.apps.find(x=>x.id==b.dataset.appno);
+    modal(`<h2>Arizani rad etish</h2><p style="margin:0"><b>${esc(a.name)}</b> · ${fmtPh(a.phone)}</p><form id="rjf"><label>Sabab<select id="rjS"><option>Manzilda hayvon boqilmaydi</option><option>Shaxs maʼlumotlari mos kelmadi</option><option>Bu xonadon uchun hisob allaqachon bor</option><option>Boshqa sabab</option></select></label><label>Izoh (egasiga koʻrinadi)<textarea id="rjT" rows="3" placeholder="Masalan: pasport bilan tuman veterinariya boʻlimiga keling"></textarea></label><div style="display:flex;gap:8px;justify-content:end"><button type="button" data-close>Bekor</button><button class="pri">Rad etish</button></div></form>`,d=>{
+      d.querySelector('#rjf').onsubmit=e=>{e.preventDefault();const t=d.querySelector('#rjT').value.trim();a.status='rejected';a.reason=d.querySelector('#rjS').value+(t?'. '+t:'');log(who(),'Ariza rad etildi','',a.name+', '+fmtPh(a.phone)+': '+a.reason);d.close();rerender()};
+    })});
+  document.querySelectorAll('[data-phok]').forEach(b=>b.onclick=()=>{const h=hh(b.dataset.phok),r=h.phoneReq,old=h.phone;h.phone=r.phone;if(/oʻgʻirlandi/.test(r.why)){h.active=false;delete h.pin}delete h.phoneReq;log(who(),'Telefon raqam oʻzgartirildi','',`${h.acc}: ${fmtPh(old)} → ${fmtPh(h.phone)}${h.active?'':', PIN bekor qilindi'}`);rerender();toast('Telefon oʻzgartirildi')});
+  document.querySelectorAll('[data-phno]').forEach(b=>b.onclick=()=>{const h=hh(b.dataset.phno);h.phoneRej='veterinar shaxsni tasdiqlamadi';log(who(),'Telefon oʻzgartirish rad etildi','',h.acc);delete h.phoneReq;rerender()});
   $('#rgf').onsubmit=e=>{e.preventDefault();const acc=$('#rAcc').value,h=$('#rHint');let origin='Birlamchi roʻyxat';
     if(or.value==='born'){const m=an(norm($('#rMom').value));
       if(!m||m.owner!==acc||m.status!=='active'||m.sex!=='Urgʻochi'){h.hidden=false;h.className='hint bad';h.textContent='Ona shu xonadon hisobidagi faol urgʻochi hayvon boʻlishi kerak. Begona yoki oʻgʻirlangan hayvonni bola deb qoʻshib boʻlmaydi.';return}
@@ -337,11 +375,12 @@ function vQ(){
     card=`${tagSvg(a.tag,a.status!=='active')}<div style="display:flex;gap:12px;align-items:center;margin:10px 0">${photo(a)}<div>${desc(a)} ${stBadge(a.status)}<div class="mut">Egasi: ${esc(h.name)} · ${esc(h.acc)}</div></div></div>
     ${warn?`<div class="hint bad">${esc(warn)}</div>`:`${hoOk(a)?'<div class="hint ok" style="margin-bottom:12px">Egasi ilovada topshirishni tasdiqlagan. Topshiruvchidan 6 xonali kodni soʻrang.</div>':'<div class="hint wait" style="margin-bottom:12px">Egasi ilovada qushxonaga topshirishni tasdiqlamagan. Kodsiz qabul qilmang.</div>'}<form id="qf"><label>Egasi bergan topshirish kodi<input id="qAcc" required inputmode="numeric" maxlength="6" autocomplete="off"></label><div class="two"><label>Qushxona<input id="qN" required readonly value="${esc(stf()?.place||'')}"></label><label>Tirik vazni (kg)<input id="qW" type="number" min="0" inputmode="numeric"></label></div><button class="pri">Soʻyilganini qayd etish</button></form>`}`}
   const done=S.log.filter(e=>e.action==='Qushxonada soʻyildi').slice(-8).reverse();
-  return `<div class="grid"><div class="panel"><h2>Sirgʻani tekshirish</h2><form id="qs" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Shtrix-kod yoki raqam<input id="qIn" value="${esc(qTag)}" placeholder="UZ 01 000004" autocomplete="off"></label><button class="pri">Tekshirish</button></form><div style="margin-top:16px">${card}</div></div>
+  return `<div class="grid"><div class="panel"><h2>Sirgʻani tekshirish</h2><form id="qs" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><label>Shtrix-kod yoki raqam<input id="qIn" value="${esc(qTag)}" placeholder="UZ 01 000004" autocomplete="off"></label><button class="pri">Tekshirish</button></form><button id="qScan" style="width:100%;margin-top:10px">Kamera bilan skanerlash</button><div style="margin-top:16px">${card}</div></div>
   <div class="panel"><h3>Oxirgi soʻyishlar</h3>${done.length?`<div class="list">${done.map(e=>`<div><b class="mono">${esc(e.tag)}</b><div class="mut">${fmtT(e.t)} · ${esc(e.detail)}</div></div>`).join('')}</div>`:'<p class="mut">Hali qayd yoʻq.</p>'}</div></div>`;
 }
 function bindQ(){
   $('#qs').onsubmit=e=>{e.preventDefault();qTag=norm($('#qIn').value);render()};
+  $('#qScan').onclick=()=>scanDlg(v=>{qTag=v;render()});
   $('#qf')&&($('#qf').onsubmit=e=>{e.preventDefault();const a=an(qTag),v=$('#qAcc').value.trim(),pl=stf()?.place||'';
     const why=!hoOk(a)?'egasi topshirishni tasdiqlamagan':a.handover.code!==v?'kod notoʻgʻri':a.handover.place!==pl?'kod boshqa qushxona uchun berilgan ('+a.handover.place+')':'';
     if(why){log(who(),'Shubhali urinish',a.tag,`${pl}: ${why} (egasi ${a.owner})`);rerender();toast('Soʻyish mumkin emas: '+why+'. Holat qayd etildi.');return}
@@ -412,7 +451,7 @@ function vAuth(){
    <div class="seg" role="tablist"><button role="tab" aria-selected="${lt==='owner'}" data-lt="owner">Uy egasi</button><button role="tab" aria-selected="${lt==='staff'}" data-lt="staff">Xodim</button></div>
    ${lt==='owner'?`<form id="lf">${field('lP','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67" autocomplete="tel"')}${field('lPin','PIN-kod (4 raqam)','required type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"')}${errBox}<button class="pri">Kirish</button></form>
     <div class="or">yoki</div><button data-av="apply" style="width:100%">Roʻyxatdan oʻtish</button>
-    <div style="display:grid;gap:2px;margin-top:12px"><button class="lnk" data-av="activate">Veterinar hisob ochib bergan — birinchi kirish</button><button class="lnk" data-av="activate">PIN-kodni unutdim</button><button class="lnk" data-av="status">Ariza holatini bilish</button></div>`
+    <div style="display:grid;gap:2px;margin-top:12px"><button class="lnk" data-av="activate">Veterinar hisob ochib bergan — birinchi kirish</button><button class="lnk" data-av="activate">PIN-kodni unutdim</button><button class="lnk" data-av="status">Ariza holatini bilish</button><button class="lnk" data-av="check">Hayvonni tekshirish (sotib olishdan oldin)</button></div>`
    :`<form id="sfL">${field('sL','Login','required autocomplete="username"')}${field('sW','Parol','required type="password" autocomplete="current-password"')}${errBox}<button class="pri">Kirish</button></form>
     <div class="or">yoki</div><button data-av="sreg" style="width:100%">Xodim sifatida roʻyxatdan oʻtish</button><p class="mut">Xodim arizasini viloyat veterinariya boshqarmasi tasdiqlaydi. Haqiqiy tizimda kirish OneID orqali boʻladi.</p>`}
    <details class="demo"><summary>Sinab koʻrish uchun namuna maʼlumotlar</summary><table><tbody>
@@ -428,6 +467,7 @@ function vAuth(){
     if(rgs.step===2)return `<div class="auth panel"><h2>Telefonni tasdiqlang</h2>${st}<p class="mut">${fmtPh(rgs.f.phone)} raqamiga 4 xonali kod yuborildi.</p><div class="sms">Namuna rejimi: SMS haqiqatda yuborilmaydi. Kod: <b>${rgs.code}</b></div><form id="rg2">${field('rCode','SMS-kod','required inputmode="numeric" maxlength="4" autocomplete="one-time-code"')}${errBox}<button class="pri">Tasdiqlash</button></form>${back}</div>`;
     return `<div class="auth panel"><h2>PIN-kod oʻrnating</h2>${st}<p class="mut">Keyingi safar telefon raqam va shu PIN-kod bilan kirasiz. Uni hech kimga aytmang.</p><form id="rg3">${field('rPin','PIN-kod (4 raqam)','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${field('rPin2','PIN-kodni takrorlang','required type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"')}${errBox}<button class="pri">Roʻyxatdan oʻtishni yakunlash</button></form></div>`}
   if(av==='sreg')return `<div class="auth panel"><h2>Xodim sifatida roʻyxatdan oʻtish</h2><p class="mut">Ariza viloyat veterinariya boshqarmasiga tushadi. Tasdiqlangandan keyin shu login va parol bilan kirasiz.</p><form id="srf">${field('xN','F.I.Sh.','required autocomplete="name"')}<div class="two"><label>Lavozim<select id="xR"><option value="vet">Tuman veterinari</option><option value="qushxona">Qushxona veterinari</option></select></label><label>Tuman<select id="xT">${TUMAN.map(t=>`<option>${t}</option>`).join('')}</select></label></div>${field('xP','Qushxona nomi (qushxona veterinari uchun)','')}${field('xPh','Telefon raqam','required inputmode="tel" placeholder="90 123 45 67"')}<div class="two">${field('xL','Login','required autocomplete="username"')}${field('xW','Parol (kamida 6 belgi)','required type="password" minlength="6" autocomplete="new-password"')}</div>${errBox}<button class="pri">Ariza yuborish</button></form><button class="lnk" data-av="login">← Kirishga qaytish</button></div>`;
+  if(av==='check'){const a=chk&&an(chk);return `<div class="auth panel"><h2>Hayvonni tekshirish</h2><p class="mut">Sotib olishdan oldin hayvon reyestrda borligini va oʻgʻirlanmaganini tekshiring. Kirish shart emas.</p><form id="chf" style="grid-template-columns:minmax(0,1fr) auto;align-items:end">${field('chIn','Sirgʻa raqami','required placeholder="UZ 01 000001" autocomplete="off" value="'+esc(chk)+'"')}<button class="pri">Tekshirish</button></form><button id="chScan" style="width:100%;margin-top:10px">Kamera bilan skanerlash</button><div style="margin-top:14px">${chk?pubCard(a,chk):''}</div><button class="lnk" data-av="login">← Kirishga qaytish</button></div>`}
   return `<div class="auth panel"><h2>Ariza holati</h2><form id="stf">${field('tP','Arizada koʻrsatilgan telefon raqam','required inputmode="tel" placeholder="90 123 45 67"')}<button class="pri">Tekshirish</button></form><div id="tOut" style="margin-top:12px"></div><button class="lnk" data-av="login">← Kirishga qaytish</button></div>`;
 }
 function bindAuth(){
@@ -470,8 +510,10 @@ function bindAuth(){
     if(r==='qushxona'&&!$('#xP').value.trim())return aErr('Qushxona nomini yozing.');
     S.staff.push({login:l,name:$('#xN').value.trim(),role:r,place:r==='qushxona'?$('#xP').value.trim():'',district:$('#xT').value,phone:ph($('#xPh').value),pass:fnv($('#xW').value),off:true,pending:true});
     log('Fuqaro','Xodim arizasi',''," "+$('#xN').value.trim()+' — '+RN[r]);save();av='login';render();toast('Ariza yuborildi. Viloyat tasdiqlagach kira olasiz.')});
+  $('#chf')&&($('#chf').onsubmit=e=>{e.preventDefault();chk=norm($('#chIn').value);render()});
+  $('#chScan')&&($('#chScan').onclick=()=>scanDlg(v=>{chk=v;render()}));
   $('#stf')&&($('#stf').onsubmit=e=>{e.preventDefault();const p=ph($('#tP').value),a=S.apps.filter(x=>x.phone===p).pop(),o=$('#tOut');
-    o.innerHTML=!a?'<div class="hint wait">Bu raqam bilan ariza topilmadi.</div>':a.status==='new'?'<div class="hint wait">Ariza koʻrib chiqilmoqda. Veterinar siz bilan bogʻlanadi.</div>':a.status==='rejected'?'<div class="hint bad">Ariza rad etilgan. Tuman veterinariya boʻlimiga murojaat qiling.</div>':`<div class="hint ok">Hisob ochildi: <b>${esc(a.acc)}</b>. Endi “Birinchi marta kiryapman” orqali ilovani faollashtiring.</div>`});
+    o.innerHTML=!a?'<div class="hint wait">Bu raqam bilan ariza topilmadi.</div>':a.status==='new'?'<div class="hint wait">Ariza koʻrib chiqilmoqda. Veterinar siz bilan bogʻlanadi.</div>':a.status==='rejected'?`<div class="hint bad">Ariza rad etilgan. ${esc(a.reason||'Tuman veterinariya boʻlimiga murojaat qiling.')}</div>`:`<div class="hint ok">Hisob ochildi: <b>${esc(a.acc)}</b>. Endi “Birinchi marta kiryapman” orqali ilovani faollashtiring.</div>`});
 }
 function login(s){sess=s;try{sessionStorage.setItem(SKEY,JSON.stringify(s))}catch(e){}av='login';act=null;applied=null;render();window.scrollTo(0,0)}
 function logout(){sess=null;try{sessionStorage.removeItem(SKEY)}catch(e){}qTag='';render()}
@@ -505,9 +547,44 @@ function instHtml(){
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(!sess)render()});
 addEventListener('appinstalled',()=>{instEv=null;toast('Ilova oʻrnatildi');render()});
 document.addEventListener('click',async e=>{if(e.target.id!=='inst'||!instEv)return;const ev=instEv;instEv=null;try{await ev.prompt();await ev.userChoice}catch(err){}render()});
+/* ---------- QR-kod, skanerlash, ochiq tekshirish ---------- */
+let chk='';
+const pageUrl=()=>location.href.split('#')[0];
+const tagUrl=tag=>pageUrl()+'#tekshir-'+tag.replace(/\D/g,'');
+function qrSvg(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:5,margin:2,scalable:true})}catch(e){return ''}}
+function pubCard(a,q){
+  if(!a)return `<div class="hint bad"><b>${esc(q)} reyestrda yoʻq.</b> Bunday sirgʻali hayvonni sotib olmang: sirgʻa soxta boʻlishi mumkin.</div>`;
+  const msg={active:['ok','Reyestrda, faol. Sotuvchidan xonadon hisob raqamini soʻrang — quyidagi raqam bilan bir xil boʻlishi kerak. Pulni faqat ilovada oʻtkazma yuborilgandan keyin bering.'],transfer:['wait','Bu hayvon hozir boshqa xonadonga oʻtkazilmoqda.'],stolen:['bad','OʻGʻIRLANGAN DEB QIDIRUVDA! Sotib olmang va 102 raqamiga qoʻngʻiroq qiling.'],dead:['bad','Bu sirgʻa oʻlgan hayvonga tegishli. Tirik hayvonda boʻlsa — sirgʻa soxta.'],slaughtered:['bad','Bu sirgʻa soʻyilgan hayvonga tegishli. Tirik hayvonda boʻlsa — sirgʻa soxta.'],replaced:['bad','Bu sirgʻa yopilgan va yangisi bilan almashtirilgan.'],death_req:['wait','Egasi bu hayvon oʻlgani haqida xabar bergan.'],tag_req:['wait','Egasi sirgʻa yoʻqolgani haqida xabar bergan.']}[a.status];
+  const h=hh(a.owner);
+  return `${tagSvg(a.tag,a.status!=='active')}<div style="display:flex;gap:12px;align-items:center;margin:10px 0">${photo(a)}<div>${desc(a)}<div class="mut">Egasi: ${esc(mask(h.name))} · <span class="mono">${esc(h.acc)}</span></div></div></div><div class="hint ${msg[0]}">${esc(msg[1])}</div>`;
+}
+function qrDlg(tag){const a=an(tag),u=tagUrl(tag),svg=qrSvg(u);
+  modal(`<h2>Hayvonning QR-kodi</h2><p class="mut" style="margin:0">${desc(a)}. Xaridor kodni telefon kamerasi bilan skanerlab, hayvon reyestrda borligini va oʻgʻirlanmaganini tekshiradi.</p>
+  <div style="background:#fff;border-radius:12px;padding:12px;max-width:260px;margin:auto">${svg||'<p style="color:#000">QR-kod chizilmadi: internet ulanishini tekshiring.</p>'}</div>
+  <p class="mono" style="text-align:center;margin:0">${esc(a.tag)}</p><code style="font-size:13px">${esc(u)}</code>
+  <div style="display:flex;gap:8px;justify-content:end"><button type="button" id="qrCp">Havolani nusxalash</button><button class="pri" data-close>Yopish</button></div>`,d=>{
+    d.querySelector('#qrCp').onclick=async()=>{try{await navigator.clipboard.writeText(u);toast('Havola nusxalandi')}catch(e){toast('Nusxalab boʻlmadi — havolani qoʻlda belgilang')}}});
+}
+function parseScan(v){const m=String(v).match(/tekshir-(\d+)/);return norm(m?m[1]:v)}
+let scanStream=null;
+function stopScan(){if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}}
+async function scanDlg(cb){
+  if(!('BarcodeDetector' in window)||!navigator.mediaDevices?.getUserMedia){modal(`<h2>Skanerlash</h2><p>Bu brauzer kamera orqali skanerlashni qoʻllamaydi. Android'dagi Chrome'da oching yoki raqamni qoʻlda kiriting.</p><div style="display:flex;justify-content:end"><button class="pri" data-close>Yopish</button></div>`);return}
+  modal(`<h2>Sirgʻa yoki QR-kodni kameraga tuting</h2><video id="cam" playsinline muted style="width:100%;border-radius:12px;background:#000;aspect-ratio:4/3;object-fit:cover"></video><p class="mut" id="camS" style="margin:0">Kamera ochilmoqda…</p><div style="display:flex;justify-content:end"><button data-close>Bekor</button></div>`,d=>{d.addEventListener('close',stopScan,{once:true})});
+  const d=$('#dlg'),s=d.querySelector('#camS');
+  try{
+    const det=new BarcodeDetector({formats:['qr_code','code_128','code_39','ean_13']});
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    const v=d.querySelector('#cam');v.srcObject=scanStream;await v.play();s.textContent='Kodni ramkaga toʻgʻrilang';
+    const loop=async()=>{if(!scanStream)return;try{const r=await det.detect(v);if(r.length){const val=parseScan(r[0].rawValue);stopScan();d.close();cb(val);return}}catch(e){}requestAnimationFrame(loop)};loop();
+  }catch(e){stopScan();s.textContent='Kameraga ruxsat berilmadi yoki kamera topilmadi. Raqamni qoʻlda kiriting.'}
+}
+function fromHashChk(){const m=location.hash.match(/^#tekshir-(\d+)$/);if(!m)return;chk=norm(m[1]);if(!sess){av='check';render()}else{modal(`<h2>Hayvonni tekshirish</h2>${pubCard(an(chk),chk)}<div style="display:flex;justify-content:end"><button class="pri" data-close>Yopish</button></div>`)}}
+addEventListener('hashchange',fromHashChk);
+
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 
-load();try{sess=JSON.parse(sessionStorage.getItem(SKEY))}catch(e){sess=null}render();
+load();try{sess=JSON.parse(sessionStorage.getItem(SKEY))}catch(e){sess=null}render();fromHashChk();
 }
 </script>
 </body>

@@ -1,6 +1,6 @@
 // Chorva raqamli reyestri — oflayn ishlash uchun service worker.
 // Ilova fayllari keshda saqlanadi; internet bo'lsa har doim yangi versiya olinadi.
-const CACHE = 'chorva-v4';
+const CACHE = 'chorva-v5';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
-  const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
+  const isFont = /fonts\.(googleapis|gstatic)\.com$|^cdnjs\.cloudflare\.com$/.test(url.hostname);
   if (!sameOrigin && !isFont) return;
 
   if (req.mode === 'navigate' || (sameOrigin && url.pathname.endsWith('.html'))) {
